@@ -159,6 +159,12 @@ app.put('/api/devices/:deviceNo', authGuard.requirePermission('device.manage', {
         res.json({ success: true, data, message: '设备已保存' });
     }));
 
+app.put('/api/devices/:deviceNo/notify-prefs', authGuard.requirePermission('device.manage', { json: true }),
+    wrap(async (req, res) => {
+        const data = await store.setNotifyPrefs(req.authUser, req.params.deviceNo, req.body || {}, ctxOf(req));
+        res.json({ success: true, data, message: '通知设置已保存' });
+    }));
+
 app.post('/api/devices/:deviceNo/status', authGuard.requirePermission('device.manage', { json: true }),
     wrap(async (req, res) => {
         const data = await store.setStatus(

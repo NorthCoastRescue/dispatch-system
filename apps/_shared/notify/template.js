@@ -20,7 +20,9 @@ const BUILTIN = {
     'video.alarm.triggered': { kind: 'device_alarm', level: 'warning', category: '设备告警' },
     'device.alarm.triggered': { kind: 'device_alarm', level: 'warning', category: '设备告警' },
     'device.alarm.recovered': { kind: 'device_recovered', level: 'info', category: '告警恢复' },
-    'device.wbgt.risk.triggered': { kind: 'wbgt_risk', level: 'warning', category: 'WBGT 风险' }
+    'device.wbgt.risk.triggered': { kind: 'wbgt_risk', level: 'warning', category: 'WBGT 风险' },
+    'inventory.stock.expiring': { kind: 'inventory_expiry', level: 'warning', category: '库存到期' },
+    'inventory.stock.expired': { kind: 'inventory_expiry', level: 'warning', category: '库存过期' }
 };
 
 function pick(obj, path) {

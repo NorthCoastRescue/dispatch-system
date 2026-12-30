@@ -585,6 +585,9 @@ async function startFull() {
     const rtlsApp = createRtls();
     const wbgtApp = createWbgt();
     const inventoryApp = createInventory();
+    try { require('./apps/inventory/lib/expiryNotifier').start(rmsIo); } catch (err) {
+        console.warn('[inventory-expiry] 启动失败:', err && err.message ? err.message : err);
+    }
     const formsApp = createForms();
     const deviceApp = createDevice();
 
@@ -666,6 +669,7 @@ async function shutdownAndExit() {
     if (shuttingDown) return;
     shuttingDown = true;
     try { if (gb28181Supervisor) gb28181Supervisor.stop(); } catch (_) { /* ignore */ }
+    try { require('./apps/inventory/lib/expiryNotifier').stop(); } catch (_) { /* ignore */ }
     const force = setTimeout(() => process.exit(0), 2500);
     if (force.unref) force.unref();
     try {

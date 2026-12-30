@@ -26,6 +26,31 @@ function readPts(pes) {
         + (b[1] << 22) + ((b[2] >> 1) << 15) + (b[3] << 7) + (b[4] >> 1);
 }
 
+/** ES 是否以 AUD（访问单元分隔符，NAL type 9）开头，用于识别新的一帧开始。 */
+function startsWithAud(es) {
+    if (!es || es.length < 5) return false;
+    for (let k = 0; k < 4 && k + 4 <= es.length; k++) {
+        if (es[k] === 0 && es[k + 1] === 0 && es[k + 2] === 1) return (es[k + 3] & 0x1f) === 9;
+        if (es[k] !== 0) return false;
+    }
+    return false;
+}
+
+/** ES 首 NAL 是否为 first_mb_in_slice=0 的片（H.264 帧首片），用于无 PTS/AUD 时识别新帧。 */
+function startsWithFirstSlice(es) {
+    if (!es || es.length < 6) return false;
+    for (let k = 0; k < 4 && k + 5 <= es.length; k++) {
+        if (es[k] === 0 && es[k + 1] === 0 && es[k + 2] === 1) {
+            const type = es[k + 3] & 0x1f;
+            if (type !== 1 && type !== 5) return false;
+            // ue(v) 中 first_mb_in_slice=0 编码为比特 1，非 0 以比特 0 开头
+            return (es[k + 4] & 0x80) !== 0;
+        }
+        if (es[k] !== 0) return false;
+    }
+    return false;
+}
+
 function readNals(es) {
     const nals = [];
     for (let i = 0; i + 3 < es.length; i++) {
@@ -66,6 +91,8 @@ class PsPesParser {
         this.pps = null;
         this.lastPts = null;
         this.lastTs = null;
+        this.pending = null;
+        this.pendingPts = null;
         this.samples = [];
         this.stats = {
             ps_packets: 0,
@@ -84,6 +111,8 @@ class PsPesParser {
     /** 丢包后调用：丢弃不完整 PS 数据，等待下一个 PS 包。 */
     reset() {
         this.buffer = Buffer.alloc(0);
+        this.pending = null;
+        this.pendingPts = null;
         this.stats.resync++;
     }
 
@@ -138,7 +167,27 @@ class PsPesParser {
         const headerLen = pes.length > 8 ? pes[8] : 0;
         const start = 9 + headerLen;
         if (start >= pes.length) return;
-        const nals = readNals(pes.subarray(start));
+        const es = pes.subarray(start);
+        const pts = readPts(pes);
+        // 大帧（如 >64KB 的 IDR）会被 PS 复用器拆成多个 PES：只有首个 PES 带 PTS/DTS，
+        // 后续 PES 仅承载同一帧的剩余 NAL。按“带 PTS / 以 AUD 开头 / 首片 first_mb=0”切分帧，避免把一帧拆散。
+        const newPicture = pts != null || startsWithAud(es) || startsWithFirstSlice(es);
+        if (this.pending && newPicture) this.flushPending();
+        if (!this.pending) this.pendingPts = pts;
+        this.pending = this.pending ? Buffer.concat([this.pending, es]) : Buffer.from(es);
+        if (this.pending.length > MAX_BUFFER) {
+            this.pending = null;
+            this.pendingPts = null;
+        }
+    }
+
+    flushPending() {
+        const es = this.pending;
+        const pts = this.pendingPts;
+        this.pending = null;
+        this.pendingPts = null;
+        if (!es || !es.length) return;
+        const nals = readNals(es);
         if (!nals.length) return;
         const out = [];
         let key = false;
@@ -154,7 +203,6 @@ class PsPesParser {
             }
         }
         if (!out.length) return;
-        const pts = readPts(pes);
         const ts = pts != null ? Math.round(pts * 1000 / 90) : (this.lastTs == null ? 0 : this.lastTs + 40000);
         const delta = this.lastTs != null && ts > this.lastTs ? ts - this.lastTs : 40000;
         this.lastPts = pts;

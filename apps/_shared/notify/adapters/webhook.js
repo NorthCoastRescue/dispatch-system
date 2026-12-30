@@ -29,6 +29,7 @@ function createWebhookAdapter(opts) {
                     title: message.title || '',
                     message: message.message || '',
                     text: message.text || '',
+                    link: message.link || '',
                     level: message.level || 'info',
                     at: new Date().toISOString()
                 })

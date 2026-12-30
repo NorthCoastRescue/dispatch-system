@@ -12,6 +12,7 @@ const messageModel = require('./message');
 const rules = require('./rules');
 const audience = require('./audience');
 const template = require('./template');
+const notifyLink = require('./link');
 const { createDispatcher } = require('./dispatcher');
 
 function parseQuietHours(raw) {
@@ -151,6 +152,14 @@ function createNotifier(opts) {
                     channels.push(code);
                 });
             }
+            let linkUrl = '';
+            if (channels.some((code) => code !== 'internal')) {
+                linkUrl = await notifyLink.urlFor(Object.assign({}, ev, {
+                    eventId: businessEventId,
+                    refId: baseCtx.refId,
+                    detailAction: baseCtx.detailAction
+                })).catch(() => '');
+            }
             // 端点渠道（Webhook）：一次事件只发一条，不按人拆分
             if (channels.indexOf('webhook') !== -1) {
                 const wh = await storeImpl.ensureDelivery(db, {
@@ -167,7 +176,7 @@ function createNotifier(opts) {
                     const whTpl = typeof storeImpl.getTemplate === 'function'
                         ? await storeImpl.getTemplate(db, plan.templateCode || ev.eventKey, 'webhook').catch(() => null)
                         : null;
-                    const whMessage = template.build(ev, whTpl || o.templateRow || null, msg);
+                    const whMessage = notifyLink.attach(template.build(ev, whTpl || o.templateRow || null, msg), linkUrl);
                     dispatcher.enqueue({
                         id: wh.id,
                         eventId: saved.id,
@@ -211,7 +220,8 @@ function createNotifier(opts) {
                     const tpl = typeof storeImpl.getTemplate === 'function'
                         ? await storeImpl.getTemplate(db, plan.templateCode || ev.eventKey, channelCode).catch(() => null)
                         : null;
-                    const message = template.build(ev, tpl || o.templateRow || null, msg);
+                    let message = template.build(ev, tpl || o.templateRow || null, msg);
+                    if (channelCode !== 'internal') message = notifyLink.attach(message, linkUrl);
                     dispatcher.enqueue({
                         id: d.id,
                         eventId: saved.id,

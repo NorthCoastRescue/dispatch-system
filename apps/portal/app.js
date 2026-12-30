@@ -1207,16 +1207,20 @@ app.post('/notify_admin.php', requirePermission('system.settings.manage'), async
             const direct = /^dispatch\.(assignment|message)\./.test(eventKey);
             const emergency = eventKey.indexOf('emergency') !== -1;
             const isDeviceEvent = /^(device|video)\./.test(eventKey);
+            const isInventoryEvent = /^inventory\./.test(eventKey);
             const codes = ['wecom', 'webhook', 'smtp'].filter((c) => b['ch_' + c] === '1');
             await notifyStore.saveRule(pool, {
                 id: b.id,
-                module: /^video\./.test(eventKey) ? 'video' : (isDeviceEvent ? 'device' : 'dispatch'),
+                module: /^video\./.test(eventKey) ? 'video' : (isDeviceEvent ? 'device' : (isInventoryEvent ? 'inventory' : 'dispatch')),
                 event_key: eventKey,
                 severity_min: 'info',
                 internal_enabled: b.internal_enabled === '1',
                 external_enabled: codes.length > 0,
                 channel_codes: codes,
-                recipient_rule: { permission: direct ? 'dispatch.terminal.use' : (isDeviceEvent ? 'device.view' : 'dispatch.view') },
+                recipient_rule: {
+                    permission: direct ? 'dispatch.terminal.use'
+                        : (isDeviceEvent ? 'device.view' : (isInventoryEvent ? 'inventory.view' : 'dispatch.view'))
+                },
                 priority: 100,
                 quiet_hours_respect: emergency ? false : true,
                 enabled: b.enabled === '1'
