@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2d3c4c">
+    <title>人员详情</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/position-track.css?v=20261228a">
+    <link rel="stylesheet" href="/device/media-preview.css?v=20261222a">
+    <link rel="stylesheet" href="/rms/css/personnel-detail.css?v=20261228a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app record-page">
+    <header class="workbar module-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a class="workbar-mark" href="/dashboard.php">AREON</a>
+                <span class="workbar-section">人员详情</span>
+            </div>
+            <div class="workbar-end">
+                <button type="button" id="pd-back" class="workbar-link" title="返回来处">‹ 返回</button>
+                <a class="workbar-link" href="/rms/dispatch.html">调度台</a>
+                <span data-rms-theme-slot></span><span data-feed-bell></span>
+            </div>
+        </div>
+    </header>
+
+    <main class="work-page rec-page">
+        <header class="work-page-header rec-head">
+            <div class="rec-head-main">
+                <span class="pd-avatar" id="pd-avatar" aria-hidden="true" hidden>?</span>
+                <div class="rec-head-text">
+                    <h1 id="pd-name" class="work-title">人员详情</h1>
+                    <div class="rec-head-meta"><span id="pd-hero-status"></span><span id="pd-tags" class="rec-tags"></span></div>
+                    <p id="pd-sub" class="work-subtitle"></p>
+                </div>
+            </div>
+            <div class="rec-head-actions">
+                <span id="pd-updated" class="rec-updated"></span>
+                <button type="button" id="pd-refresh" class="work-button small" title="重新读取人员数据">刷新</button>
+            </div>
+        </header>
+
+        <div id="pd-loading" class="rec-state">正在读取人员档案…</div>
+
+        <div id="pd-error" class="work-message is-error rec-error" hidden>
+            <p id="pd-error-text">人员不存在或没有查看权限。</p>
+            <button type="button" class="work-button small" id="pd-error-back">返回列表</button>
+        </div>
+
+        <div id="pd-content" class="rec-grid is-even" hidden>
+            <div class="rec-col">
+                <section class="work-panel" aria-label="基本信息">
+                    <h2 class="work-panel-title">基本信息</h2>
+                    <dl class="pd-kv" id="pd-basic"></dl>
+                </section>
+
+                <section class="work-panel" aria-label="绑定设备">
+                    <h2 class="work-panel-title">绑定设备</h2>
+                    <div id="pd-device"></div>
+                </section>
+            </div>
+
+            <div class="rec-col">
+                <section class="work-panel" aria-label="调度账号">
+                    <h2 class="work-panel-title">调度账号</h2>
+                    <div id="pd-account"></div>
+                </section>
+
+                <section class="work-panel" id="pd-certs-card" aria-label="资质证书">
+                    <h2 class="work-panel-title">资质证书</h2>
+                    <div id="pd-certs" class="pd-certs"></div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <div class="work-modal" id="pd-track-modal" hidden>
+        <div class="work-modal-box pd-track-box" role="dialog" aria-modal="true" aria-labelledby="pd-track-title">
+            <div class="pd-track-head">
+                <h3 class="work-modal-title" id="pd-track-title">人员历史轨迹（绑定设备）</h3>
+                <button type="button" class="work-button small" id="pd-track-close">关闭</button>
+            </div>
+            <div class="work-modal-body pd-track-body">
+                <p class="pd-track-note">人员位置与设备位置独立：此处仅按绑定有效期内归集绑定设备的历史定位，解绑后的设备轨迹不归属给其他人员；设备轨迹可在设备详情中单独查询。</p>
+                <form id="pd-track-form" class="pd-track-form" novalidate>
+                    <label>开始 <input type="datetime-local" id="pd-track-from" class="work-field"></label>
+                    <label>结束 <input type="datetime-local" id="pd-track-to" class="work-field"></label>
+                    <label>来源
+                        <select id="pd-track-source" class="work-field">
+                            <option value="">全部来源</option>
+                            <option value="mqtt">MQTT</option>
+                            <option value="rs232">RS232</option>
+                            <option value="gb28181">GB28181</option>
+                            <option value="client">设备客户端</option>
+                        </select>
+                    </label>
+                    <button type="submit" class="work-button primary small" id="pd-track-query">查询</button>
+                </form>
+                <p class="pd-track-msg" id="pd-track-msg" role="status"></p>
+                <div class="pd-track-summary" id="pd-track-summary"></div>
+                <div class="pd-track-map" id="pd-track-map" aria-label="人员历史轨迹地图"></div>
+                <div class="pd-track-controls" id="pd-track-controls"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+    <script src="/device/player-core.js?v=20261213c"></script>
+    <script src="/device/media-preview.js?v=20261222c"></script>
+    <script src="/platform/position-track.js?v=20261228a"></script>
+    <script src="/rms/js/personnel-detail.js?v=20261228a" defer></script>
+</body>
+</html>

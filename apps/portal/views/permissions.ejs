@@ -1,0 +1,55 @@
+<%- include('partials/header') %>
+<link rel="stylesheet" href="/assets/access.css?v=c1207234428">
+<meta name="csrf-token" content="<%= csrf %>">
+<main class="acc-page work-page permissions-workspace" data-can-manage="<%= canManage ? '1' : '0' %>" data-can-audit="<%= canViewAudit ? '1' : '0' %>">
+    <header class="work-page-header"><h1 class="work-title">权限管理</h1></header>
+    <nav class="acc-tabs permissions-tabs" aria-label="权限管理页面" role="tablist">
+        <button type="button" class="acc-tab active" data-acc-tab="roles" role="tab">角色</button>
+        <button type="button" class="acc-tab" data-acc-tab="members" role="tab" id="acc-tab-members">成员授权</button>
+    </nav>
+    <div class="acc-layout" id="acc-view-roles">
+        <aside class="acc-roles work-panel">
+            <div class="work-panel-title acc-roles-title">
+                <span>角色</span>
+                <button type="button" class="work-button primary small" id="role-new">新建角色</button>
+            </div>
+            <div class="acc-roles-tools">
+                <input type="search" class="work-field" id="role-search" aria-label="搜索角色" placeholder="按名称或说明筛选">
+            </div>
+            <div class="acc-role-list" id="role-list"></div>
+        </aside>
+        <section class="acc-editor work-panel" id="role-editor">
+            <h2 class="work-panel-title">权限配置</h2>
+            <div class="acc-empty">正在读取角色…</div>
+        </section>
+    </div>
+    <section class="acc-members work-panel" id="acc-view-members" hidden>
+        <div class="acc-members-tools">
+            <input type="search" class="work-field" id="member-search" aria-label="搜索成员" placeholder="姓名、账号或单位">
+            <select class="work-field" id="member-role-filter" aria-label="按角色筛选">
+                <option value="">全部角色</option>
+            </select>
+            <span class="acc-members-count" id="member-count"></span>
+        </div>
+        <div class="work-table-wrap">
+            <table class="acc-table work-table">
+                <thead>
+                    <tr><th>姓名</th><th>登录账号</th><th>组织归属</th><th>权限角色</th><th class="acc-actions">操作</th></tr>
+                </thead>
+                <tbody id="member-body"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<div class="acc-modal work-modal" id="acc-modal" hidden>
+    <div class="work-modal-box" role="dialog" aria-modal="true" aria-labelledby="acc-modal-title">
+        <h3 class="work-modal-title" id="acc-modal-title"></h3>
+        <div class="work-modal-body" id="acc-modal-body"></div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" data-modal-cancel>取消</button>
+            <button type="button" class="work-button primary" id="acc-modal-ok">确定</button>
+        </div>
+    </div>
+</div>
+<script src="/assets/permissions.js?v=20261222d"></script>
+<%- include('partials/footer') %>

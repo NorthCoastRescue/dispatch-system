@@ -1,0 +1,52 @@
+/* 统一轨迹图层与回放控件（设备详情 / 调度台 / 人员详情共用） */
+.pt-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--work-line, #d9dee5);
+    border-radius: 8px;
+    background: var(--work-panel, #fff);
+    color: var(--work-text, #1f2937);
+    font-size: 13px;
+}
+.pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pt-actions .pt-btn { min-width: 62px; }
+.pt-speed { display: inline-flex; align-items: center; gap: 4px; color: var(--work-muted, #64748b); }
+.pt-speed-select { width: auto; min-width: 64px; padding: 2px 6px; }
+.pt-timeline { padding: 0 2px; }
+.pt-slider { width: 100%; accent-color: #2F80ED; }
+.pt-meta { color: var(--work-muted, #64748b); font-size: 12px; gap: 10px; }
+.pt-meta span { white-space: nowrap; }
+
+.pt-popup { font-size: 12px; line-height: 1.6; max-width: 240px; color: #1f2937; }
+.pt-popup-title { font-weight: 600; margin-bottom: 2px; }
+.pt-arrow-wrap { background: transparent; border: 0; pointer-events: none; }
+.pt-arrow { display: block; font-size: 13px; line-height: 14px; text-align: center; transform-origin: 50% 50%; }
+.pt-endpoint-wrap { background: transparent; border: 0; }
+.pt-endpoint {
+    display: flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    font-size: 11px; font-weight: 700; color: #fff; background: #fff;
+    border: 2px solid #2F80ED; box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+}
+.pt-endpoint.pt-finish { border-color: #fff; }
+.pt-break-wrap { background: transparent; border: 0; }
+.pt-break {
+    display: flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 4px;
+    background: #F2994A; color: #fff; font-size: 11px; font-weight: 700;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+}
+.pt-replay-wrap { background: transparent; border: 0; pointer-events: none; }
+.pt-replay-dot {
+    display: block; width: 16px; height: 16px; border-radius: 50%;
+    border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(47, 128, 237, .35), 0 2px 6px rgba(0, 0, 0, .3);
+}
+
+@media (max-width: 640px) {
+    .pt-controls { padding: 6px 8px; font-size: 12px; }
+    .pt-actions .pt-btn { min-width: 0; padding: 4px 8px; }
+    .pt-meta { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .pt-meta span { white-space: normal; }
+}

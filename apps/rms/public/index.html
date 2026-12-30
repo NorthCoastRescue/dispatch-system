@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="响应终端">
+    <meta name="theme-color" content="#2d3c4c">
+    <title>响应终端</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/module-pages.css?v=20261230a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/topnav.js?v=c1207234428" defer></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app rms-terminal" data-brand-title-suffix>
+    <header class="workbar module-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            </div>
+            <div class="workbar-end">
+                <span data-rms-theme-slot></span><span data-feed-bell></span>
+                <div class="rms-account">
+                    <button id="username-btn" type="button" class="rms-account-btn" aria-haspopup="true">
+                        <span id="header-username" class="rms-account-name">加载中…</span>
+                        <span class="rms-account-caret" aria-hidden="true">▼</span>
+                    </button>
+                    <div id="user-dropdown" data-ptn="rms" class="rms-account-menu hidden">
+                        <button id="logout-btn" type="button" class="rms-account-logout">退出登录</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="rt-main">
+        <div class="rt-feed">
+            <div id="tm-link-banner" class="rt-notice is-offline hidden">
+                <div class="rt-notice-text">
+                    <strong class="rt-notice-title">弱网队列</strong>
+                    <span id="tm-link-banner-text">正在检测网络…</span>
+                </div>
+                <button type="button" id="btn-flush-offline-queue" class="work-button small">立即回传</button>
+            </div>
+
+            <div id="dispatch-message-banner" class="rt-notice is-message hidden">
+                <div id="dispatch-message-banner-body" class="rt-notice-text" title="点击查看全文" role="button" tabindex="0">
+                    <strong id="dispatch-message-banner-title" class="rt-notice-title">调度通知</strong>
+                    <span id="dispatch-message-banner-preview" class="rt-notice-preview"></span>
+                    <span id="dispatch-message-banner-meta" class="rt-notice-meta"></span>
+                </div>
+                <button type="button" id="btn-dismiss-dispatch-banner" class="rt-notice-close" title="关闭" aria-label="关闭调度通知">×</button>
+            </div>
+
+            <section id="pending-assign-card" class="work-panel rt-assign hidden" aria-label="调度派发待确认">
+                <h2 class="work-panel-title">调度派发待确认</h2>
+                <div class="rt-assign-body">
+                    <div id="pending-assign-title" class="rt-assign-title">—</div>
+                    <div id="pending-assign-meta" class="rt-assign-meta"></div>
+                </div>
+                <div class="rt-assign-foot">
+                    <button type="button" id="btn-reject-assign" class="work-button">拒绝</button>
+                    <button type="button" id="btn-accept-assign" class="work-button primary">接受派发</button>
+                </div>
+            </section>
+
+            <div id="announcement-board" class="rt-broadcast hidden" role="alert">
+                <div class="rt-broadcast-title">紧急状态广播</div>
+                <div id="announcement-list" class="rt-broadcast-list"></div>
+            </div>
+        </div>
+
+        <section class="work-panel rt-status" aria-label="我的状态">
+            <header class="work-panel-title rt-status-head">
+                <span>我的状态</span>
+                <span id="header-clock" class="rt-clock">--:--:--</span>
+            </header>
+
+            <div class="rt-status-body">
+                <strong id="my-status-badge" class="rt-state" aria-live="polite">正在读取</strong>
+
+                <div id="current-event-card" class="rt-event is-empty">
+                    <button id="btn-event-detail" type="button" class="rt-event-main is-disabled" disabled aria-label="查看当前响应事件详情">
+                        <span class="rt-event-label">当前响应事件</span>
+                        <span id="current-event-title" class="rt-event-title">未绑定</span>
+                        <span class="rt-event-more">详情 ›</span>
+                    </button>
+                    <div class="rt-event-actions">
+                        <a id="btn-open-forms" class="work-button small hidden" href="/forms/">填写记录</a>
+                        <button id="btn-stop-responding" type="button" class="work-button small rt-stop is-disabled" disabled>停止响应</button>
+                    </div>
+                </div>
+
+                <div class="rt-keys" role="group" aria-label="切换状态">
+                    <button id="btn-status-1" type="button" class="rt-key is-standby" aria-pressed="false"><i aria-hidden="true"></i>待命</button>
+                    <button id="btn-status-2" type="button" class="rt-key is-off" aria-pressed="false"><i aria-hidden="true"></i>不可用</button>
+                    <button id="btn-status-3" type="button" class="rt-key is-busy" aria-pressed="false"><i aria-hidden="true"></i>响应中</button>
+                    <button id="btn-status-4" type="button" class="rt-key is-scene" aria-pressed="false"><i aria-hidden="true"></i>到达现场</button>
+                </div>
+
+                <button id="btn-status-5" type="button" class="rt-sos long-press-active" aria-label="长按 3 秒发出紧急求助">长按 3 秒发出紧急求助</button>
+            </div>
+        </section>
+
+        <section class="rt-actions" aria-label="终端操作">
+            <button id="btn-open-add-event" type="button" class="work-button primary rt-action-main">上报事件</button>
+            <div class="rt-action-row">
+                <a id="link-firstaid-form"
+                   href="#"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="work-button"
+                   data-brand="rms_firstaid_form_label"
+                   data-brand-href="rms_firstaid_form_url"
+                   data-brand-show="rms_firstaid_form_enabled">急救表单</a>
+                <button type="button" id="btn-open-message-history" class="work-button">通知记录</button>
+            </div>
+            <button id="btn-status-6" type="button" class="work-button link rt-offline">设为离线</button>
+        </section>
+    </main>
+
+    <div id="modal-select-event" class="work-modal rt-modal hidden">
+        <div class="work-modal-box">
+            <h3 class="work-modal-title">选择要响应的事件</h3>
+            <div class="work-modal-body">
+                <div id="select-event-list" class="rt-pick-list"></div>
+            </div>
+            <div class="work-modal-foot">
+                <button id="btn-close-event-modal" type="button" class="work-button">取消</button>
+                <button id="btn-confirm-select-event" type="button" class="work-button primary">开始响应</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-add-event" class="work-modal rt-modal hidden">
+        <div class="work-modal-box">
+            <h3 class="work-modal-title">上报新事件</h3>
+            <form id="form-add-event" class="work-form">
+                <div class="work-modal-body">
+                    <label for="event-title">事件地点</label>
+                    <input type="text" id="event-title" class="work-field" placeholder="如：东门入口">
+                    <label for="event-report-type">求助类型</label>
+                    <select id="event-report-type" class="work-field" required>
+                        <option value="">请选择</option>
+                        <option value="医疗事件求助">医疗事件求助</option>
+                        <option value="安全问题求助">安全问题求助</option>
+                        <option value="其他问题求助">其他问题求助</option>
+                    </select>
+                    <label for="event-contact">联系方式</label>
+                    <input type="text" id="event-contact" class="work-field" required placeholder="手机号或对讲频道" autocomplete="tel">
+                    <label for="event-details">详细情况</label>
+                    <textarea id="event-details" class="work-field" required rows="3" placeholder="伤情、人数、现场情况"></textarea>
+                    <label for="event-priority">优先级</label>
+                    <select id="event-priority" class="work-field">
+                        <option value="1">高</option>
+                        <option value="2">中</option>
+                        <option value="3" selected>低</option>
+                    </select>
+                </div>
+                <div class="work-modal-foot">
+                    <button type="button" id="btn-close-add-modal" class="work-button">取消</button>
+                    <button type="submit" class="work-button primary">提交事件</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-dispatch-message" class="work-modal rt-modal hidden">
+        <div class="work-modal-box">
+            <div class="work-modal-title rt-modal-head">
+                <h3 id="dm-title">调度通知</h3>
+                <span id="dm-kind" class="work-badge">通知</span>
+            </div>
+            <div class="work-modal-body">
+                <div class="rt-meta"><span id="dm-from"></span><span id="dm-time"></span></div>
+                <div id="dm-body" class="rt-pre"></div>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-dispatch-message" class="work-button primary">知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-message-history" class="work-modal rt-modal hidden">
+        <div class="work-modal-box rt-modal-tall">
+            <div class="work-modal-title rt-modal-head">
+                <button type="button" id="btn-message-history-back" class="work-button small hidden">‹ 返回</button>
+                <h3 id="message-history-heading">通知记录</h3>
+            </div>
+            <div class="work-modal-body rt-modal-scroll">
+                <div id="message-history-list-wrap">
+                    <div id="message-history-list" class="rt-hist-list"></div>
+                </div>
+                <div id="message-history-detail" class="hidden">
+                    <div class="rt-meta">
+                        <span id="mhd-kind" class="work-badge">通知</span>
+                        <span id="mhd-time"></span>
+                    </div>
+                    <div id="mhd-from" class="rt-meta"></div>
+                    <div id="mhd-body" class="rt-pre"></div>
+                </div>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-message-history" class="work-button">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-tm-confirm" class="work-modal rt-modal rt-modal-top hidden">
+        <div class="work-modal-box">
+            <h3 id="tm-confirm-title" class="work-modal-title">请确认</h3>
+            <div class="work-modal-body">
+                <p id="tm-confirm-message" class="rt-pre"></p>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="tm-confirm-cancel" class="work-button">取消</button>
+                <button type="button" id="tm-confirm-ok" class="work-button primary">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-tm-notice" class="work-modal rt-modal rt-modal-top hidden">
+        <div class="work-modal-box">
+            <h3 id="tm-notice-title" class="work-modal-title">提示</h3>
+            <div class="work-modal-body">
+                <p id="tm-notice-message" class="rt-pre"></p>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="tm-notice-ok" class="work-button primary">知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <audio id="alarm-audio" src="/rms/sounds/alarm.mp3" preload="auto"></audio>
+    <audio id="message-tone" src="/rms/sounds/event_tone.mp3" preload="auto"></audio>
+
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="/platform/pwa/register.js?v=20260926a" defer></script>
+    <script src="/rms/socket.io/socket.io.js"></script>
+    <script src="js/common.js?v=20261230a" defer></script>
+    <script src="js/offlineQueue.js?v=20260926a" defer></script>
+    <script src="js/member.js?v=20261230a" defer></script>
+</body>
+</html>

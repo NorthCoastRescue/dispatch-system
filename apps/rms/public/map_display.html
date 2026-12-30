@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>地图展示</title>
+    <script src="js/map-display-boot.js?v=20261114a"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/map-dots.css?v=20261221e">
+    <link rel="stylesheet" href="/platform/position-track.css?v=20261228a">
+    <link rel="stylesheet" href="/device/media-preview.css?v=20261222a">
+    <link rel="stylesheet" href="css/dispatch-map.css?v=20261228a">
+    <link rel="stylesheet" href="css/map-display.css?v=c1207234428">
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <meta name="theme-color" content="#2d3c4c">
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="map-display work-app">
+    <div class="md-shell">
+        <header class="workbar module-bar">
+            <div class="workbar-inner">
+                <div class="workbar-start">
+                    <a class="workbar-mark" href="/rms/dispatch.html">AREON</a>
+                    <span class="workbar-section">调度地图</span>
+                </div>
+                <div class="workbar-end">
+                    <span data-rms-theme-slot></span>
+                    <a class="workbar-link" href="/rms/dispatch.html" title="返回调度台">‹ 返回</a>
+                </div>
+            </div>
+        </header>
+        <div class="md-map-wrap">
+            <div id="dispatch-map" class="dc-map"></div>
+            <div id="dispatch-indoor-map" class="dc-map" hidden></div>
+
+            <div class="md-controls" id="md-controls">
+                <div class="md-topbar">
+                    <nav id="dc-breadcrumb" class="dc-breadcrumb" aria-label="地图位置"></nav>
+                    <div class="dc-map-actions">
+                        <button type="button" id="dc-layer-toggle" class="dc-map-btn" aria-expanded="false">图层</button>
+                        <button type="button" id="md-device-toggle" class="dc-map-btn" aria-expanded="false">设备 <span id="md-device-badge">0</span></button>
+                    </div>
+                </div>
+                <div id="dc-floor-tabs" class="dc-floor-tabs" hidden></div>
+                <div id="dc-layer-panel" class="dc-layer-panel" hidden></div>
+            </div>
+
+            <div id="md-status" class="md-status is-hidden" role="status" aria-live="polite"></div>
+
+            <aside id="md-device-panel" class="md-device-panel" aria-label="设备栏">
+                <header class="md-device-hd">
+                    <div class="md-device-title">
+                        设备
+                        <span id="md-device-count" class="md-device-count">0</span>
+                    </div>
+                    <div class="md-device-sub" id="md-device-sub">—</div>
+                    <button type="button" id="md-device-close" class="md-device-close">收起</button>
+                </header>
+                <div id="md-device-list" class="md-device-list"></div>
+                <div class="md-legend" aria-label="地图图例">蓝点：监控 / 设备；绿点：人员；紫点：二维码上报点；灰点：建筑物；橙点：标记；红点：报警按钮；事件为三角形：红高 / 黄中 / 绿低。</div>
+            </aside>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+    <script src="/rtls/plan-render.js?v=20261113a"></script>
+    <script src="/device/player-core.js?v=20261213c"></script>
+    <script src="/device/media-preview.js?v=20261222c"></script>
+    <script src="/platform/map-dots.js?v=20261221e"></script>
+    <script src="/platform/position-track.js?v=20261228a"></script>
+    <script src="js/dispatch-map.js?v=20261228a" defer></script>
+    <script src="js/map_display.js?v=c1207234428" defer></script>
+</body>
+</html>

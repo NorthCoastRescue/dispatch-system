@@ -1,0 +1,12 @@
+Package: areon-serial-client
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1, systemd
+Recommends: udev
+Maintainer: AREON <support@areon.local>
+Description: AREON RS232 串口设备接入客户端（Linux）
+ AREON Serial Client for Linux：统一 Rust 核心 + Tauri 桌面管理界面 + systemd 后台采集服务。
+ 支持 /dev/ttyS*、/dev/ttyUSB*、/dev/ttyACM* 多串口采集、分帧、断线重连、
+ 有界本地缓存补传，并通过 HTTPS/WSS 直连 AREON 服务端（不依赖 RabbitMQ/MQTT 网关）。

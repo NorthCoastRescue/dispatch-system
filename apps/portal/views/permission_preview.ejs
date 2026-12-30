@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<%= csrf %>">
+    <title>权限预览 <%= targetName || '未命名角色' %></title>
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/assets/css/portal.css?v=c1207234428">
+</head>
+<body class="work-app preview-workspace">
+    <header class="pv-bar">
+        <strong>权限预览</strong>
+        <span class="pv-badge"><%= draft ? '含未保存的修改' : '已保存的角色' %></span>
+        <span>按「<%= targetName || '未命名角色' %>」的权限查看</span>
+        <nav class="pv-tabs" id="pv-tabs" aria-label="预览页面">
+            <button type="button" class="active" data-url="/dashboard.php">工作台</button>
+            <button type="button" data-url="/rms/dispatch.html">调度台</button>
+            <button type="button" data-url="/inventory/">库存</button>
+            <button type="button" data-url="/forms/">表单</button>
+            <button type="button" data-url="/rtls/">定位</button>
+        </nav>
+        <span class="pv-spacer"></span>
+        <button type="button" class="work-button small" id="pv-close">退出预览</button>
+    </header>
+    <iframe class="pv-frame" id="pv-frame" title="权限预览页面"></iframe>
+    <div class="pv-note">模拟视图，约 <%= expireMinutes %> 分钟后失效。</div>
+    <script nonce="<%= cspNonce %>">
+        (function () {
+            var TOKEN = <%- JSON.stringify(token || '') %>;
+            function withToken(url) {
+                if (!TOKEN) return url;
+                return url + (url.indexOf('?') === -1 ? '?' : '&') + 'preview_token=' + encodeURIComponent(TOKEN);
+            }
+            var frame = document.getElementById('pv-frame');
+            frame.src = withToken('/dashboard.php');
+            var tabs = document.getElementById('pv-tabs');
+            tabs.addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-url]');
+                if (!btn) return;
+                tabs.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                frame.src = withToken(btn.getAttribute('data-url'));
+            });
+            document.getElementById('pv-close').addEventListener('click', function () {
+                var meta = document.querySelector('meta[name="csrf-token"]');
+                fetch('/api/access/preview-session/close', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ csrf_token: meta ? meta.getAttribute('content') : '', token: TOKEN })
+                }).finally(function () { window.close(); });
+            });
+        })();
+    </script>
+</body>
+</html>

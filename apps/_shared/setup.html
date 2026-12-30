@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首次安装 AREON</title>
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <style>
+        .install-workspace { margin: 0; min-height: 100vh; }
+        .install-workspace code { padding: 0 4px; border: 1px solid var(--work-line-soft); border-radius: 2px; background: var(--work-subtle); font: 12px var(--work-mono); white-space: nowrap; }
+        .install-workspace .wrap { max-width: 900px; }
+        .install-workspace .wrap > .work-page-header { margin-bottom: 14px; }
+        .install-workspace .err { margin: 0 0 14px; padding: 9px 12px; border: 1px solid #e7b9b3; border-radius: 3px; background: var(--work-err-bg); color: var(--work-danger); font-size: 13px; }
+        .install-workspace .err[hidden] { display: none; }
+        .install-workspace .setup-sec { margin-bottom: 14px; }
+        .install-workspace .setup-body { padding: 14px 15px 2px; }
+        .install-workspace .setup-body > .work-hint { margin: 0 0 12px; font-size: 13px; }
+        .install-workspace .setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+        .install-workspace .setup-field { display: block; min-width: 0; margin-bottom: 14px; }
+        .install-workspace .setup-field > span { display: block; margin-bottom: 5px; color: var(--work-text); font-size: 13px; font-weight: 600; }
+        .install-workspace .setup-field em { margin-left: 3px; color: var(--work-danger); font-style: normal; }
+        .install-workspace .setup-note { align-self: center; margin: 0 0 14px; color: var(--work-muted); font-size: 12px; }
+        .install-workspace .setup-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 14px; padding-left: 2px; border-bottom: 1px solid var(--work-line); }
+        .install-workspace .setup-tab {
+            position: relative; top: 1px; padding: 6px 13px; border: 1px solid transparent; border-bottom: 0;
+            border-radius: 3px 3px 0 0; background: none; color: var(--work-link); font: 13px/1.5 var(--work-font); cursor: pointer;
+        }
+        .install-workspace .setup-tab:hover { background: var(--work-hover); border-color: var(--work-line-soft); }
+        .install-workspace .setup-tab.is-active { background: var(--work-panel); border-color: var(--work-line); color: var(--work-text); font-weight: 600; cursor: default; }
+        .install-workspace .setup-tab:focus-visible { outline: 2px solid var(--work-link); outline-offset: -2px; }
+        .install-workspace .setup-tab-panel[hidden] { display: none; }
+        .install-workspace .setup-tab-panel > .work-hint { margin: 0 0 12px; font-size: 13px; }
+        .install-workspace .setup-tab-panel > .work-hint:last-child { margin: 2px 0 12px; }
+        .install-workspace details.setup-sec > summary {
+            border-bottom: 0;
+            border-radius: 3px;
+            color: var(--work-link);
+            cursor: pointer;
+        }
+        .install-workspace details.setup-sec[open] > summary { border-bottom: 1px solid var(--work-line); border-radius: 3px 3px 0 0; }
+        .install-workspace details.setup-sec > summary small { margin-left: 6px; color: var(--work-muted); font-weight: 400; font-size: 12px; }
+        .install-workspace .actions {
+            margin: 4px 0 18px;
+            padding: 14px 15px;
+            border: 1px solid var(--work-line);
+            border-radius: 3px;
+            background: var(--work-subtle);
+        }
+        .install-workspace .actions .work-button { min-width: 240px; min-height: 38px; font-size: 14px; }
+        .install-workspace .progress-box { display: none; margin: 0 0 12px; }
+        .install-workspace .progress-box.show { display: block; }
+        .install-workspace .bar { height: 10px; overflow: hidden; border: 1px solid var(--work-input); border-radius: 2px; background: var(--work-panel); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08); }
+        .install-workspace .bar > i { display: block; width: 0; height: 100%; background: linear-gradient(var(--work-primary-top), var(--work-primary)); }
+        .install-workspace .progress-meta { margin-top: 6px; color: var(--work-muted); font-size: 12px; }
+        .install-workspace .pwa-list { margin: 0; padding: 0 0 12px 18px; color: var(--work-text); font-size: 13px; line-height: 1.7; }
+        .install-workspace .pwa-list li { margin-bottom: 6px; }
+        .install-workspace .ok {
+            margin: 0 0 14px;
+            padding: 16px 18px;
+            border: 1px solid var(--work-line);
+            border-top: 3px solid var(--work-good);
+            border-radius: 3px;
+            background: var(--work-panel);
+            box-shadow: var(--work-shadow);
+        }
+        .install-workspace .ok h2 { margin: 0 0 6px; color: var(--work-text); font-size: 16px; font-weight: 600; }
+        .install-workspace .ok p { margin: 4px 0 0; color: var(--work-muted); font-size: 13px; }
+        @media (prefers-reduced-motion: no-preference) {
+            .install-workspace .bar > i { transition: width 200ms ease-out; }
+            .install-workspace .ok { animation: work-reveal 200ms ease-out both; }
+        }
+        @media (max-width: 640px) {
+            .install-workspace .setup-grid { grid-template-columns: 1fr; }
+            .install-workspace .setup-gap { display: none; }
+            .install-workspace .setup-body { padding-inline: 12px; }
+            .install-workspace .actions { padding: 12px; }
+            .install-workspace .actions .work-button { width: 100%; min-width: 0; }
+        }
+    </style>
+</head>
+<body class="work-app install-workspace">
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <span class="workbar-mark">AREON</span>
+            <span class="workbar-section">首次安装</span>
+        </div>
+    </div>
+</header>
+
+<div class="wrap work-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">安装 AREON</h1>
+            <p class="work-subtitle">MySQL 为必填项；设备接入（MQTT / GB28181 / RS232）等可选配置可留空，装好后也能在「系统设置」补改。装好后重新运行 <code>npm start</code>。</p>
+        </div>
+    </header>
+    {{ERROR}}
+    <form method="POST" action="/setup.php" id="setup-form">
+        <input type="hidden" name="csrf_token" value="{{CSRF}}">
+
+        <section class="work-panel setup-sec">
+            <h2 class="work-panel-title">平台信息</h2>
+            <div class="setup-body">
+                <div class="setup-grid">
+                    <label class="setup-field"><span>平台名称<em>*</em></span>
+                        <input class="work-field" name="internal_platform_name"></label>
+                    <label class="setup-field"><span>组织信息公开网站网址<em>*</em></span>
+                        <input class="work-field" name="public_site_url" type="url"></label>
+                    <label class="setup-field"><span>公开网站链接文案<em>*</em></span>
+                        <input class="work-field" name="public_site_label"></label>
+                    <label class="setup-field"><span>页脚版权行<em>*</em></span>
+                        <input class="work-field" name="footer_copyright"></label>
+                    <label class="setup-field"><span>页脚标语</span>
+                        <input class="work-field" name="footer_motto"></label>
+                    <label class="setup-field"><span>Logo 图片地址</span>
+                        <input class="work-field" name="logo_url" type="url"></label>
+                </div>
+            </div>
+        </section>
+
+        <section class="work-panel setup-sec">
+            <h2 class="work-panel-title">管理员账号</h2>
+            <div class="setup-body">
+                <div class="setup-grid">
+                    <label class="setup-field"><span>用户名<em>*</em></span>
+                        <input class="work-field" name="admin_username" required autocomplete="username"></label>
+                    <div class="setup-gap"></div>
+                    <label class="setup-field"><span>密码（至少 8 位）<em>*</em></span>
+                        <input class="work-field" name="admin_password" type="password" required minlength="8" autocomplete="new-password"></label>
+                    <label class="setup-field"><span>确认密码<em>*</em></span>
+                        <input class="work-field" name="admin_password2" type="password" required minlength="8" autocomplete="new-password"></label>
+                </div>
+            </div>
+        </section>
+
+        <section class="work-panel setup-sec">
+            <h2 class="work-panel-title">MySQL 数据库</h2>
+            <div class="setup-body">
+                <p class="work-hint">确保数据库账号拥有足够的权限</p>
+                <div class="setup-grid">
+                    <label class="setup-field"><span>主机<em>*</em></span>
+                        <input class="work-field" name="db_host"></label>
+                    <label class="setup-field"><span>端口</span>
+                        <input class="work-field" name="db_port" inputmode="numeric"></label>
+                    <label class="setup-field"><span>用户名<em>*</em></span>
+                        <input class="work-field" name="db_user" required></label>
+                    <label class="setup-field"><span>密码</span>
+                        <input class="work-field" name="db_password" type="password" autocomplete="off"></label>
+                    <label class="setup-field"><span>数据库名<em>*</em></span>
+                        <input class="work-field" name="db_name"></label>
+                </div>
+            </div>
+        </section>
+
+        <details class="work-panel setup-sec" id="setup-device-access" open>
+            <summary class="work-panel-title">设备接入服务<small>选填</small></summary>
+            <div class="setup-body">
+                <div class="setup-tabs" role="tablist" aria-label="设备接入配置">
+                    <button type="button" class="setup-tab is-active" id="setup-tab-mqtt" role="tab" aria-selected="true" aria-controls="setup-panel-mqtt" tabindex="0" data-access-tab="mqtt">MQTT</button>
+                    <button type="button" class="setup-tab" id="setup-tab-gb28181" role="tab" aria-selected="false" aria-controls="setup-panel-gb28181" tabindex="-1" data-access-tab="gb28181">国标GB28181</button>
+                    <button type="button" class="setup-tab" id="setup-tab-rs232" role="tab" aria-selected="false" aria-controls="setup-panel-rs232" tabindex="-1" data-access-tab="rs232">RS232 串口设备接入</button>
+                </div>
+
+                <div class="setup-tab-panel" id="setup-panel-mqtt" role="tabpanel" aria-labelledby="setup-tab-mqtt" data-access-panel="mqtt">
+                    <p class="work-hint">可在系统设置-设备接入-MQTT进行修改</p>
+                    <div class="setup-grid">
+                        <label class="setup-field"><span>Broker 地址</span>
+                            <input class="work-field" name="mqtt_broker_url"></label>
+                        <label class="setup-field"><span>MQTT 端口</span>
+                            <input class="work-field" name="mqtt_port" inputmode="numeric" value="1883" placeholder="1883"></label>
+                        <label class="setup-field"><span>Vhost</span>
+                            <input class="work-field" name="mqtt_vhost" value="/" placeholder="默认 /"></label>
+                        <label class="setup-field"><span>连接用户名</span>
+                            <input class="work-field" name="mqtt_username" autocomplete="off" placeholder="AREON连接Broker的独立账号"></label>
+                        <label class="setup-field"><span>连接密码</span>
+                            <input class="work-field" name="mqtt_password" type="password" autocomplete="new-password"></label>
+                        <label class="setup-field"><span>客户端标识</span>
+                            <input class="work-field" name="mqtt_client_id" value="areon-device-mqtt" placeholder="areon-device-mqtt"></label>
+                        <label class="setup-field"><span>QoS</span>
+                            <select class="work-field" name="mqtt_qos">
+                                <option value="0">0</option>
+                                <option value="1" selected>1</option>
+                                <option value="2">2</option>
+                            </select></label>
+                        <label class="setup-field"><span>自动连接</span>
+                            <select class="work-field" name="mqtt_auto_connect">
+                                <option value="1" selected>开启</option>
+                                <option value="0">关闭</option>
+                            </select></label>
+                    </div>
+                </div>
+
+                <div class="setup-tab-panel" id="setup-panel-gb28181" role="tabpanel" aria-labelledby="setup-tab-gb28181" data-access-panel="gb28181" hidden>
+                    <p class="work-hint">接入 GB28181 摄像机 / 执法记录仪。不启用可保持默认或全部留空；填写 SIP 信息后请把「启用 GB28181 接入」设为启用，安装过程会自动生成协议服务密钥并写入 <code>.env</code>。</p>
+                    <div class="setup-grid">
+                        <label class="setup-field"><span>启用 GB28181 接入</span>
+                            <select class="work-field" name="gb28181_enabled">
+                                <option value="0" selected>停用</option>
+                                <option value="1">启用</option>
+                            </select></label>
+                        <label class="setup-field"><span>SIP 服务器编号</span>
+                            <input class="work-field" name="sip_server_id" maxlength="20" inputmode="numeric" placeholder="20 位国标平台编号"></label>
+                        <label class="setup-field"><span>SIP 注册域</span>
+                            <input class="work-field" name="sip_realm" placeholder="如 2102000000"></label>
+                        <label class="setup-field"><span>SIP 信令端口</span>
+                            <input class="work-field" name="sip_port" inputmode="numeric" value="5060" placeholder="5060"></label>
+                        <label class="setup-field"><span>心跳超时（秒）</span>
+                            <input class="work-field" name="heartbeat_timeout_sec" inputmode="numeric" value="180" placeholder="180"></label>
+                        <label class="setup-field"><span>SIP 监听地址</span>
+                            <input class="work-field" name="sip_bind_ip" value="0.0.0.0" placeholder="0.0.0.0 表示监听全部网卡"></label>
+                        <label class="setup-field"><span>媒体监听地址</span>
+                            <input class="work-field" name="media_bind_ip" value="0.0.0.0" placeholder="0.0.0.0 表示监听全部网卡"></label>
+                        <label class="setup-field"><span>RTP 起始端口</span>
+                            <input class="work-field" name="media_rtp_port_start" inputmode="numeric" value="30000" placeholder="30000"></label>
+                        <label class="setup-field"><span>RTP 结束端口</span>
+                            <input class="work-field" name="media_rtp_port_end" inputmode="numeric" value="30100" placeholder="30100"></label>
+                    </div>
+                </div>
+
+                <div class="setup-tab-panel" id="setup-panel-rs232" role="tabpanel" aria-labelledby="setup-tab-rs232" data-access-panel="rs232" hidden>
+                    <p class="work-hint">串口设备接入（通过AREON Serial Client）。该值作为每次新建的串口客户端的默认参数。</p>
+                    <div class="setup-grid">
+                        <label class="setup-field"><span>启用 RS232 串口接入</span>
+                            <select class="work-field" name="rs232_enabled">
+                                <option value="0" selected>停用</option>
+                                <option value="1">启用</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认波特率</span>
+                            <select class="work-field" name="rs232_default_baud_rate">
+                                <option value="1200">1200</option>
+                                <option value="2400">2400</option>
+                                <option value="4800">4800</option>
+                                <option value="9600" selected>9600</option>
+                                <option value="19200">19200</option>
+                                <option value="38400">38400</option>
+                                <option value="57600">57600</option>
+                                <option value="115200">115200</option>
+                                <option value="230400">230400</option>
+                                <option value="460800">460800</option>
+                                <option value="921600">921600</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认数据位</span>
+                            <select class="work-field" name="rs232_default_data_bits">
+                                <option value="5">5 位</option>
+                                <option value="6">6 位</option>
+                                <option value="7">7 位</option>
+                                <option value="8" selected>8 位</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认停止位</span>
+                            <select class="work-field" name="rs232_default_stop_bits">
+                                <option value="1" selected>1 位</option>
+                                <option value="1.5">1.5 位</option>
+                                <option value="2">2 位</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认校验位</span>
+                            <select class="work-field" name="rs232_default_parity">
+                                <option value="none" selected>None</option>
+                                <option value="even">Even</option>
+                                <option value="odd">Odd</option>
+                                <option value="mark">Mark</option>
+                                <option value="space">Space</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认流控制</span>
+                            <select class="work-field" name="rs232_default_flow_control">
+                                <option value="none" selected>None</option>
+                                <option value="hardware">Hardware</option>
+                                <option value="software">Software</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认接收超时（毫秒）</span>
+                            <input class="work-field" name="rs232_default_receive_timeout_ms" inputmode="numeric" value="200" placeholder="200"></label>
+                        <label class="setup-field"><span>默认自动重连</span>
+                            <select class="work-field" name="rs232_default_auto_reconnect">
+                                <option value="1" selected>开启</option>
+                                <option value="0">关闭</option>
+                            </select></label>
+                        <label class="setup-field"><span>默认重连间隔（毫秒）</span>
+                            <input class="work-field" name="rs232_default_reconnect_interval_ms" inputmode="numeric" value="5000" placeholder="5000"></label>
+                        <label class="setup-field"><span>串口原始日志保留（天）</span>
+                            <input class="work-field" name="rs232_log_retention_days" inputmode="numeric" value="7" placeholder="7"></label>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details class="work-panel setup-sec">
+            <summary class="work-panel-title">WBGT数据库</summary>
+            <div class="setup-body">
+                <div class="setup-grid">
+                    <label class="setup-field"><span>主机</span>
+                        <input class="work-field" name="pg_host" placeholder="留空则跳过"></label>
+                    <label class="setup-field"><span>端口</span>
+                        <input class="work-field" name="pg_port" inputmode="numeric" placeholder="5432"></label>
+                    <label class="setup-field"><span>用户名</span>
+                        <input class="work-field" name="pg_user"></label>
+                    <label class="setup-field"><span>密码</span>
+                        <input class="work-field" name="pg_password" type="password" autocomplete="off"></label>
+                    <label class="setup-field"><span>数据库名</span>
+                        <input class="work-field" name="pg_database"></label>
+                </div>
+            </div>
+        </details>
+
+        <details class="work-panel setup-sec">
+            <summary class="work-panel-title">网络与组织设置<small>选填</small></summary>
+            <div class="setup-body">
+                <div class="setup-grid">
+                    <label class="setup-field"><span>网站端口</span>
+                        <input class="work-field" name="port" inputmode="numeric" placeholder="12000"></label>
+                    <label class="setup-field"><span>默认分局名称</span>
+                        <input class="work-field" name="default_branch_name" maxlength="64" placeholder="主分局"></label>
+                    <label class="setup-field"><span>反向代理（HTTPS 反代）</span>
+                        <select class="work-field" name="trust_proxy">
+                            <option value="0" selected>否（直接访问）</option>
+                            <option value="1">是（走 nginx / caddy 等反向代理）</option>
+                        </select></label>
+                </div>
+                <p class="work-hint">会话密钥、设备接入回调密钥由安装过程自动生成并写入 <code>.env</code>；默认分局名称仅首次建库时使用，如有需要在证件人员综合管理-组织与单位进行修改。</p>
+            </div>
+        </details>
+
+        <div class="actions">
+            <div id="setup-progress" class="progress-box">
+                <div class="bar"><i id="setup-bar"></i></div>
+                <div class="progress-meta" id="setup-progress-text">准备安装…</div>
+            </div>
+            <button type="submit" class="work-button primary">创建数据库表并完成安装</button>
+        </div>
+    </form>
+    
+</div>
+<script type="application/json" id="setup-values">{{VALUES_JSON}}</script>
+<script>
+(function () {
+    var form = document.getElementById('setup-form');
+    var errBox = document.getElementById('setup-err');
+    var btn = form.querySelector('button[type="submit"]');
+    var progressBox = document.getElementById('setup-progress');
+    var bar = document.getElementById('setup-bar');
+    var progressText = document.getElementById('setup-progress-text');
+    var raw = document.getElementById('setup-values');
+    var accessTabs = Array.prototype.slice.call(document.querySelectorAll('[data-access-tab]'));
+    var accessPanels = Array.prototype.slice.call(document.querySelectorAll('[data-access-panel]'));
+
+    function selectAccessTab(name) {
+        accessTabs.forEach(function (tab) {
+            var on = tab.getAttribute('data-access-tab') === name;
+            tab.classList.toggle('is-active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+        });
+        accessPanels.forEach(function (panel) {
+            panel.hidden = panel.getAttribute('data-access-panel') !== name;
+        });
+    }
+
+    accessTabs.forEach(function (tab, idx) {
+        tab.addEventListener('click', function () {
+            selectAccessTab(tab.getAttribute('data-access-tab'));
+        });
+        tab.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            e.preventDefault();
+            var step = e.key === 'ArrowRight' ? 1 : accessTabs.length - 1;
+            var next = accessTabs[(idx + step) % accessTabs.length];
+            next.focus();
+            selectAccessTab(next.getAttribute('data-access-tab'));
+        });
+    });
+
+    function showErr(msg) {
+        if (!errBox) return;
+        var text = String(msg || '');
+        if (text.indexOf('MQTT') === 0) selectAccessTab('mqtt');
+        else if (text.indexOf('GB28181') === 0) selectAccessTab('gb28181');
+        else if (text.indexOf('RS232') === 0) selectAccessTab('rs232');
+        errBox.hidden = false;
+        errBox.textContent = '✖ ' + text;
+    }
+
+    function hideErr() {
+        if (!errBox) return;
+        errBox.hidden = true;
+        errBox.textContent = '';
+    }
+
+    function fillSaved() {
+        if (!raw) return;
+        var values = {};
+        try { values = JSON.parse(raw.textContent || '{}') || {}; } catch (e) { return; }
+        Object.keys(values).forEach(function (key) {
+            var el = form.elements[key];
+            if (!el) return;
+            el.value = values[key];
+        });
+    }
+
+    function setProgress(current, total, label) {
+        progressBox.classList.add('show');
+        var pct = total > 0 ? Math.round((Number(current) || 0) / total * 100) : 0;
+        bar.style.width = Math.max(2, Math.min(100, pct)) + '%';
+        progressText.textContent = label || (total ? ('正在写入数据表 ' + current + ' / ' + total) : '正在安装…');
+    }
+
+    fillSaved();
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideErr();
+        btn.disabled = true;
+        btn.textContent = '正在安装…';
+        setProgress(0, 0, '正在连接…');
+
+        var body = new URLSearchParams(new FormData(form));
+        body.set('setup_stream', '1');
+
+        fetch('/setup.php', {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/x-ndjson',
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: body.toString()
+        }).then(function (res) {
+            if (!res.body || !res.body.getReader) {
+                throw new Error('安装失败');
+            }
+            var reader = res.body.getReader();
+            var decoder = new TextDecoder();
+            var buf = '';
+            function pump() {
+                return reader.read().then(function (chunk) {
+                    if (chunk.value) buf += decoder.decode(chunk.value, { stream: !chunk.done });
+                    var lines = buf.split('\n');
+                    buf = chunk.done ? '' : lines.pop();
+                    var last = null;
+                    lines.forEach(function (line) {
+                        line = line.trim();
+                        if (!line) return;
+                        try { last = JSON.parse(line); } catch (err) { return; }
+                        if (last.type === 'progress') {
+                            setProgress(last.current, last.total, last.label);
+                        } else if (last.type === 'error') {
+                            throw new Error(last.message || '安装失败');
+                        } else if (last.type === 'done') {
+                            var formEl = document.getElementById('setup-form');
+                            var errEl = document.getElementById('setup-err');
+                            if (formEl) formEl.remove();
+                            if (errEl) errEl.remove();
+                            var ok = document.createElement('div');
+                            ok.className = 'ok';
+                            ok.innerHTML = '<h2>安装成功，请重新启动服务</h2>'
+                                + '<p>本窗口对应的进程即将退出。请重新运行 <code>npm start</code>，再用刚才的管理员账号登录。</p>'
+                                + '<p>登录后到「系统设置 → 设备接入」可继续调整 MQTT / GB28181 / RS232 配置，「系统设置 → PWA」可改安装名称、主题色与图标。</p>';
+                            document.querySelector('.wrap').insertBefore(ok, document.querySelector('.card'));
+                        }
+                    });
+                    if (chunk.done) {
+                        if (last && last.type === 'error') throw new Error(last.message || '安装失败');
+                        return;
+                    }
+                    return pump();
+                });
+            }
+            return pump();
+        }).catch(function (err) {
+            showErr(err && err.message ? err.message : '安装失败');
+            progressBox.classList.remove('show');
+            btn.disabled = false;
+            btn.textContent = '创建数据库表并完成安装';
+        });
+    });
+})();
+</script>
+</body>
+</html>

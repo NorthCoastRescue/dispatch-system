@@ -1,0 +1,26 @@
+[Unit]
+Description=AREON Serial Client 后台采集服务
+Documentation=file:///usr/share/doc/areon-serial-client/安装与运维说明.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=areon-serial
+Group=areon-serial
+SupplementaryGroups=dialout
+ExecStart=/usr/lib/areon-serial-client/areon-serial-service --data-dir /var/lib/areon-serial-client
+Restart=always
+RestartSec=5
+StateDirectory=areon-serial-client
+StateDirectoryMode=0750
+# 安全加固：仅允许写数据目录，不提供任意系统命令执行能力
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/areon-serial-client
+# 如需访问 /dev/ttyUSB* /dev/ttyACM*，运行用户需加入 dialout 组（安装脚本已处理）
+
+[Install]
+WantedBy=multi-user.target

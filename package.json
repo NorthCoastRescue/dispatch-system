@@ -1,0 +1,41 @@
+{
+  "name": "dispatch-unified-platform",
+  "version": "2.0.0",
+  "description": "AREON（Advanced Response & Emergency Operations Network）先进应急响应与行动协同网络（portal + RMS + RTLS + WBGT + Inventory + Forms）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "test:inventory": "node --test"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "bcryptjs": "^2.4.3",
+    "dijkstrajs": "^1.0.3",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.22.3",
+    "express-session": "^1.18.0",
+    "mqtt": "^5.15.1",
+    "multer": "^2.5.0",
+    "mysql2": "^3.11.0",
+    "pg": "^8.22.0",
+    "serialport": "^13.0.0",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "ws": "^8.23.1"
+  },
+  "overrides": {
+    "body-parser": "1.20.9",
+    "brace-expansion": "2.1.8",
+    "engine.io": "6.6.13",
+    "ip-address": "10.7.7",
+    "proxy-addr": "2.0.8",
+    "qs": "^6.17.1",
+    "socket.io-adapter": "2.5.9",
+    "ws": "8.23.1"
+  }
+}

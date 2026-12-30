@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+  systemctl disable areon-serial-client.service || true
+  systemctl stop areon-serial-client.service || true
+fi
+# 卸载不删除 /var/lib/areon-serial-client 中的用户配置与未补传缓存；
+# 仅在显式 purge 时由管理员手工清理该目录。
+
+exit 0

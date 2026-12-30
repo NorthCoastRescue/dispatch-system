@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2d3c4c">
+    <title>事件上报</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/module-pages.css?v=c1207234428">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app public-report" data-brand-title-suffix>
+    <header class="workbar module-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <span class="workbar-mark">AREON</span>
+                <span class="workbar-section">事件上报</span>
+            </div>
+            <div class="workbar-end">
+                <span data-rms-theme-slot></span>
+            </div>
+        </div>
+    </header>
+    <main class="work-page">
+        <header class="work-page-header">
+            <div>
+                <h1 class="work-title">事件上报</h1>
+                <p class="work-subtitle">提交后调度中心会马上收到。情况危急请同时拨打急救电话。</p>
+            </div>
+        </header>
+        <p id="report-checking" class="work-message" role="status">正在检查上报入口…</p>
+        <p id="report-closed" class="work-message is-error" role="alert" hidden>当前未开放公开上报。</p>
+        <div id="report-location" class="work-message" hidden>
+            <strong>二维码地点</strong>
+            <span id="report-location-text"></span>
+        </div>
+        <form id="report-form" class="work-panel work-form" hidden>
+            <h2 class="work-panel-title">填写现场情况</h2>
+            <div class="pr-body">
+                <label for="report-type">求助类型</label>
+                <select id="report-type" class="work-field" name="report_type" required>
+                    <option value="">请选择</option>
+                    <option value="医疗事件求助">医疗求助</option>
+                    <option value="安全问题求助">安全求助</option>
+                    <option value="其他问题求助">其他求助</option>
+                </select>
+                <label for="title">事件地点</label>
+                <input id="title" type="text" class="work-field" maxlength="80" aria-describedby="title-hint" placeholder="如：北门停车场入口" required>
+                <p id="title-hint" class="work-hint" hidden>地点来自二维码，更具体的位置可以写在现场情况里。</p>
+                <label for="contact">联系方式</label>
+                <input id="contact" type="text" class="work-field" maxlength="80" autocomplete="tel" placeholder="手机号" required>
+                <label for="details">现场情况</label>
+                <textarea id="details" class="work-field" rows="4" maxlength="1000" placeholder="发生了什么、几个人、现在的情况" required></textarea>
+                <p id="msg" class="work-message" role="status" hidden></p>
+            </div>
+            <div class="pr-foot">
+                <button type="submit" id="btn-submit" class="work-button primary">提交上报</button>
+            </div>
+        </form>
+    </main>
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="js/report.js?v=c1207234428"></script>
+</body>
+</html>

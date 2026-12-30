@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+<main class="work-page account-page">
+    <section class="work-panel" aria-labelledby="account-heading">
+        <h1 class="work-panel-title" id="account-heading">初始化账号</h1>
+        <div class="account-body">
+            <% if (done) { %>
+                <p class="work-message is-success" role="status">账号已启用，请用新密码登录。</p>
+                <a class="work-button primary" href="/login.php">前往登录</a>
+            <% } else { %>
+                <% if (error) { %><p class="work-message is-error" role="alert"><%= error %></p><% } %>
+                <% if (state) { %>
+                    <p class="work-hint"><%= state.member_name || '成员' %>，<strong><%= state.username %></strong><br>链接有效期至 <%= state.expires_at ? new Date(state.expires_at).toLocaleString('zh-CN', { hour12: false }) : '—' %></p>
+                    <form method="POST" action="/account_init.php" class="work-form">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="token" value="<%= token %>">
+                        <label for="init-pass">新密码</label>
+                        <p class="work-hint" id="init-password-rule">8～72 位，须包含大小写字母、数字和符号。</p>
+                        <input id="init-pass" class="work-field" type="password" name="password" required minlength="8" maxlength="72" aria-describedby="init-password-rule" autocomplete="new-password">
+                        <label for="init-pass2">确认新密码</label>
+                        <input id="init-pass2" class="work-field" type="password" name="password_confirm" required minlength="8" maxlength="72" autocomplete="new-password">
+                        <button class="work-button primary block" type="submit">设置密码</button>
+                    </form>
+                <% } %>
+            <% } %>
+        </div>
+    </section>
+</main>
+<%- include('partials/footer') %>

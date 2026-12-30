@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>网络已断开</title>
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <style>
+        body { margin: 0; background: var(--work-bg, #eef1f4); color: var(--work-text, #25313d); font: 14px/1.5 var(--work-font, "Segoe UI", "Microsoft YaHei", sans-serif); }
+        .off-main { width: min(440px, calc(100% - 28px)); margin: clamp(24px, 12vh, 100px) auto; }
+        .off-box { border: 1px solid var(--work-line, #d6dce2); border-radius: 3px; background: var(--work-panel, #fff); box-shadow: var(--work-shadow, 0 1px 2px rgba(31, 45, 61, .07)); }
+        .off-box h1 { margin: 0; padding: 9px 15px; border-bottom: 1px solid var(--work-line, #d6dce2); border-radius: 3px 3px 0 0; background: var(--work-head, linear-gradient(#fbfcfd, #f2f4f7)); font-size: 15px; font-weight: 600; }
+        .off-box p { margin: 0; padding: 14px 15px 0; }
+        .off-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 15px; border-top: 1px solid var(--work-line, #d6dce2); background: var(--work-subtle, #f6f8fa); }
+        .off-foot button { min-height: 32px; padding: 4px 14px; border: 1px solid var(--work-primary-line, #285f9b); border-radius: 3px; background: linear-gradient(var(--work-primary-top, #3d80c6), var(--work-primary, #2f6db0)); color: #fff; font: 500 13px var(--work-font, sans-serif); cursor: pointer; }
+        .off-foot button:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .22); }
+        #net-tip { margin: 0; padding: 0; color: var(--work-muted, #67737f); font-size: 12px; }
+    </style>
+</head>
+<body>
+    <main class="off-main">
+        <div class="off-box">
+            <h1>网络已断开</h1>
+            <p>响应终端里已排队的操作保存在本机，网络恢复后会自动同步。</p>
+            <div class="off-foot">
+                <button type="button" id="btn-reload">重新加载</button>
+                <p id="net-tip" role="status"></p>
+            </div>
+        </div>
+    </main>
+    <script>
+        (function () {
+            var tip = document.getElementById('net-tip');
+            var reloadBtn = document.getElementById('btn-reload');
+            if (reloadBtn) reloadBtn.addEventListener('click', function () { location.reload(); });
+            function render() {
+                if (!tip) return;
+                tip.textContent = navigator.onLine ? '网络已恢复，点击重新加载。' : '等待网络恢复…';
+            }
+            render();
+            window.addEventListener('online', render);
+            window.addEventListener('offline', render);
+        })();
+    </script>
+</body>
+</html>

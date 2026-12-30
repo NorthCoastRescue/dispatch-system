@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<%
+const pageTitles = {
+    '/dashboard.php': '工作台',
+    '/login.php': '登录',
+    '/login_2fa.php': '登录验证',
+    '/admin_edit.php': '人员与证件',
+    '/system_settings.php': '系统设置',
+    '/permissions.php': '权限管理',
+    '/login_logs.php': '操作日志',
+    '/search.php': '成员检索',
+    '/profile.php': '人员档案',
+    '/edit_profile.php': '我的资料',
+    '/form_pass.php': '修改密码',
+    '/account_init.php': '账号初始化',
+    '/id_card.php': '电子证件'
+};
+const page = typeof currentPath === 'string' ? currentPath : '';
+const title = pageTitles[page];
+const signedIn = typeof user !== 'undefined' && user;
+const platformTitle = branding.internal_platform_name;
+const brand = branding.platform_short_name || platformTitle;
+const descriptor = platformTitle.startsWith(brand + ' ') ? platformTitle.slice(brand.length + 1) : platformTitle;
+const workbarMark = 'AREON';
+%>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="<%= (pwa && /^#[0-9a-fA-F]{6}$/.test(String(pwa.theme_color || ''))) ? pwa.theme_color : '#26384e' %>">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="<%= platformTitle %>">
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <title><%= title ? title + ' ' + platformTitle : platformTitle %></title>
+    <link rel="stylesheet" href="/assets/css/style.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/assets/css/portal.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/pwa/register.js?v=20260926a" defer></script>
+    <script src="/assets/portal-nav.js?v=c1207234428" defer></script>
+</head>
+<body class="work-app portal-app">
+    <header class="workbar portal-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a href="<%= signedIn ? '/dashboard.php' : '/login.php' %>" class="workbar-mark">
+                    <% if (branding.logo_url) { %><img src="<%= branding.logo_url %>" alt=""><% } %>
+                    <%= workbarMark %>
+                </a>
+                <% if (descriptor !== brand) { %><span class="workbar-section"><%= descriptor %></span><% } %>
+            </div>
+            <div class="workbar-end">
+                <% if (signedIn) { %>
+                    <% if (typeof pageBackHref !== 'undefined' && pageBackHref) { %>
+                        <a class="workbar-link" href="<%= pageBackHref %>" data-pn-back data-pn-fallback="<%= pageBackHref %>"<% if (typeof pageBackFrom !== 'undefined' && pageBackFrom) { %> data-pn-from="<%= pageBackFrom %>"<% } %> title="<%= pageBackTitle || '返回来处' %>">‹ 返回</a>
+                    <% } %>
+                    <% if (page !== '/dashboard.php') { %>
+                        <a class="workbar-link" href="/dashboard.php">工作台</a>
+                    <% } %>
+                    <span data-feed-bell></span>
+                    <div class="portal-account" id="userMenu">
+                        <button type="button" id="userMenuBtn" aria-expanded="false" aria-controls="dropdownMenu">
+                            <span class="portal-account-avatar" aria-hidden="true"><%= String(user.username || '账').slice(0, 1).toUpperCase() %></span>
+                            <span class="portal-account-name"><%= user.username || '账户' %></span>
+                            <span class="portal-account-caret" aria-hidden="true">▼</span>
+                        </button>
+                        <div class="portal-account-menu" id="dropdownMenu" hidden>
+                            <div class="portal-account-head">已登录为<strong><%= user.username || '账户' %></strong></div>
+                            <a href="/edit_profile.php">我的资料</a>
+                            <a href="/form_pass.php">修改密码</a>
+                            <a href="/notify_preferences.php">通知设置</a>
+                            <% if (typeof canViewNotifyAdmin !== 'undefined' && canViewNotifyAdmin) { %>
+                                <a href="/notify_admin.php">通知管理</a>
+                            <% } %>
+                            <div data-rms-theme-slot></div>
+                            <hr>
+                            <form method="POST" action="/logout.php">
+                                <button type="submit">退出登录</button>
+                            </form>
+                            <form method="POST" action="/logout-all.php">
+                                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                                <button type="submit">退出所有设备</button>
+                            </form>
+                        </div>
+                    </div>
+                <% } else { %>
+                    <% if (branding.public_site_url && branding.public_site_label) { %>
+                        <a class="workbar-link" href="<%= branding.public_site_url %>" target="_blank" rel="noopener noreferrer"><%= branding.public_site_label %></a>
+                    <% } %>
+                    <span data-rms-theme-slot></span>
+                <% } %>
+            </div>
+        </div>
+    </header>

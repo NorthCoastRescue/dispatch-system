@@ -1,0 +1,20 @@
+<%- include('partials/header') %>
+<main class="work-page account-page">
+    <section class="work-panel" aria-labelledby="login-heading">
+        <h1 class="work-panel-title" id="login-heading">输入动态验证码</h1>
+        <div class="account-body">
+            <p class="work-hint">打开 <strong><%= username %></strong> 绑定的验证器，输入当前验证码。</p>
+            <% if (error) { %><p class="work-message is-error" role="alert"><%= error %></p><% } %>
+            <form method="POST" action="/login_2fa.php" class="work-form">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <% if (typeof redirect !== 'undefined' && redirect) { %>
+                    <input type="hidden" name="redirect" value="<%= redirect %>">
+                <% } %>
+                <label for="login-totp">验证码</label>
+                <input id="login-totp" class="work-field" name="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" required>
+                <div class="account-actions"><button class="work-button primary" type="submit">验证并登录</button><a href="/login.php">返回登录</a></div>
+            </form>
+        </div>
+    </section>
+</main>
+<%- include('partials/footer') %>
