@@ -1,125 +1,157 @@
 # AREON
 
-Advanced Response & Emergency Operations Network，先进应急响应与行动协同网络。
+**Advanced Response & Emergency Operations Network**
+**先进应急响应与行动协同网络**
 
-给赛事保障和应急救援队伍用的一套网页系统。队员用手机接任务、报状态，调度员在电脑上派人、看地图，装备耗材、队员证件和现场表单也在里面管。
+## 项目简介
 
-所有模块跑在同一个 Node.js 服务里，共用一个端口（默认 12000）和一个 MySQL 库。
-
+面向赛事活动保障与应急响应的组织协同平台：队员档案、现场响应调度（RMS）、实时定位（RTLS）、热环境监测（WBGT）、设备接入与管理、库存装备与通用表单。
 ## 功能
 
-- 响应调度（RMS）：队员手机端、调度台、状态大屏、地图大屏，还有一个不用登录就能填的外部上报页
-- 实时定位（RTLS）：队员和设备的位置直接显示在调度台地图上，室内可以按建筑、楼层上传平面图
-- 设备管理：支持 MQTT、GB28181 和 RS232 串口设备，可以配解析模板和告警
-- 热环境监测（WBGT）：显示湿球黑球温度、历史曲线和热应激风险
-- 库存与装备：耗材、装备、装备包，出入库有流水
-- 表单中心：自己做表单模板，现场填写，可以带附件，也可以填完自动扣库存
-- 队员档案、证件和权限管理
-- 通知：站内消息、企业微信、Webhook、邮件
+- **RMS**：现场响应终端、事件调度台、状态大屏、地图大屏
+- **RTLS**：实时定位与地图配置dispatch.html
+- **设备管理**：设备档案与位置、MQTT / GB28181 / RS232 串口接入、解析模板、设备告警模块与现场串口客户端
+- **WBGT**：黑球温度大屏
+- **库存与装备**：按组织归属管理耗材、装备与装备包，记录移动流水
+- **表单中心**：表单模板、现场填写、提交记录、附件与库存联动扣减
+- **PWA**：可以将网站添加为PWA模式，在一定程度上减少多终端适配到成本
 
-## 安装
+## WBGT 探头
 
-需要先装好：
-
-- Node.js 20.9 或更高版本
-- MySQL 8.0 或更高版本。5.7 不行，建表用的 `utf8mb4_0900_ai_ci` 排序规则它没有。账号要有建库和建表权限
-- PostgreSQL，可选，用来存 WBGT 历史数据
-- MQTT Broker，可选，接定位终端、WBGT 探头和其他 MQTT 设备时才需要
-
-```bash
-git clone https://github.com/NorthCoastRescue/dispatch-system.git
-cd dispatch-system
-npm install
-npm start
-```
-
-浏览器打开 `http://localhost:12000`，会自动跳到安装页。填好平台信息、管理员账号和 MySQL 连接，其他选填项可以先空着，以后在系统设置里补。
-
-装完后程序会自己退出，这是正常的，再运行一次 `npm start` 就能登录了。
-
-安装页会生成 `.env`，里面有数据库密码和会话密钥，不要提交到 Git，也不要发给别人。
-
-### 放到公网
-
-用 nginx 或 Caddy 反向代理并配好 HTTPS，然后把根目录 `.env` 里的 `TRUST_PROXY` 改成 `1`，重启。不改的话登录可能会有问题。
-
-外部上报页 `/rms/report.html` 默认是打开的，谁拿到地址都能提交。没有活动时去「系统设置 → RMS → 公开上报」关掉。有活动时建议设一个上报凭证，把带 `?token=凭证` 的链接发给现场的人。
-
-### 升级
-
-先备份数据库，再拉新代码，运行 `npm install`，然后重启。`.env` 和 `apps/_shared/data/install.lock` 不要删。
-
-如果 `.env` 里写了 `SCHEMA_MANAGED=1`，程序启动时会检查数据库迁移，缺了就不启动，并在报错里列出缺哪几个。对应的脚本在 `scripts/migrate`，跑完再启动。
-
-## 页面地址
-
-| 页面 | 地址 |
-|------|------|
-| 登录 | `/login.php` |
-| 工作台 | `/dashboard.php` |
-| 队员手机端 | `/rms/` |
-| 调度台 | `/rms/dispatch.html` |
-| 状态大屏 | `/rms/display.html` |
-| 地图大屏 | `/rms/map_display.html` |
-| 外部上报 | `/rms/report.html` |
-| 地图配置 | `/rtls/map_settings.html` |
-| 设备管理 | `/device/devices.html` |
-| 设备告警 | `/device/alarms.html` |
-| 解析模板 | `/device/parsers.html` |
-| WBGT 大屏 | `/wbgt/` |
-| 库存与装备 | `/inventory/` |
-| 表单中心 | `/forms/` |
-| 人员、证件和单位 | `/admin_edit.php` |
-| 成员公开检索 | `/search.php` |
-| 权限管理 | `/permissions.php` |
-| 系统设置 | `/system_settings.php` |
-| 操作日志 | `/login_logs.php` |
-
-成员公开检索默认关闭，需要的话在系统设置里打开。
-
-## 接 WBGT 探头
-
-探头走 MQTT 的话，先在「系统设置 → 设备接入服务 → MQTT」填好 Broker，然后让探头往 `wbgt/探头编号` 发数据，一次一行：
+平台订阅 MQTT 主题，载荷为探头一行文本，例如：
 
 ```text
 W25.3C:T28.1C:T32.4C:H42.0%LR
 ```
 
-四个数依次是 WBGT、气温、黑球温度和相对湿度。大屏默认显示 1 号探头，也就是 `wbgt/1`。历史数据每 5 分钟存一条，保留 12 小时。没配 PostgreSQL 时只能看实时数据。
+串口探头通过 **设备管理** 页面的 RS232 串口接入，利用 **AREON Serial Client**（`tool/areon-serial-client`）进行接入，按解析模板输出标准数据。
 
-探头走串口的话，用 `tool/areon-serial-client` 里的客户端。先在系统设置里启用 RS232，再到接探头的电脑上运行客户端，填服务器地址。客户端注册后要管理员审核，还要绑定到设备，才会开始传数据。具体步骤看[客户端说明](tool/areon-serial-client/README.md)。
+## 企业微信通知模块功能
 
-## 企业微信通知
+平台通知由统一通知系统按规则投递：站内消息（通知中心）；
+企业微信、Webhook、SMTP 邮件，须在 **系统设置-通知** 中配置参数并启用对应规则与通知方式。
+企业微信使用**自建应用消息**（[message/send](https://developer.work.weixin.qq.com/document/path/90236)）
 
-1. 在企业微信后台建一个自建应用，记下企业 ID、AgentId 和 Secret。
-2. 把服务器的公网 IP 加到这个应用的「企业可信IP」里，不加会报 `60020`。
-3. 打开「系统设置 → 通知 → 通知方式 → 企业微信」，点「配置参数」填进去并启用。
-4. 在通知规则里勾上企业微信。
+PS：可以解决小组织遇到的多种终端设备推送信息配置麻烦的问题
 
-消息是按手机号一个个私聊发的，所以队员档案里的手机号要和企业微信里的一致。没填手机号的人收不到。
+1.. 队员档案里的手机号就是企业微信绑定手机号：系统用 `user/getuserid` 换取 UserID 后逐个私聊发送 **未绑定手机号的账号收不到企业微信消息**。
 
-家里宽带这种 IP 会变的，可以找一台有固定 IP 的服务器反向代理 `https://qyapi.weixin.qq.com`，把代理地址填到「接口根地址」，可信 IP 填那台服务器的。
+## 页面入口
 
-## 装到手机桌面
+安装完成后登录，再打开：
 
-网站要用 HTTPS 打开才能装。安卓用 Chrome 打开后按提示安装，iPhone 用 Safari 打开，点「分享 → 添加到主屏幕」。
+| 模块 | 路径 |
+|------|------|
+| 登录 | `/login.php` |
+| 门户工作台 | `/dashboard.php` |
+| 响应终端（队员手机端） | `/rms/` |
+| 事件调度台 | `/rms/dispatch.html` |
+| 状态大屏 | `/rms/display.html` |
+| 地图大屏 | `/rms/map_display.html` |
+| 外部上报表格 | `/rms/report.html` |
+| 呼叫详情 / 人员详情 / 终端事件详情 | `/rms/event/detail/:id`、`/rms/personnel/detail/:id`、`/rms/terminal/event/:id` |
+| 设备管理、设备告警与解析模板 | `/device/devices.html`、`/device/alarms.html`、`/device/parsers.html` |
+| 地图配置（建筑→楼层与平面图→标记与区域→二维码） | `/rtls/map_settings.html`，可用 `?tab=` 直达某一步 |
+| 证件人员综合管理 | `/admin_edit.php` |
+| 权限管理 | `/permissions.php` |
+| 系统设置 | `/system_settings.php` |
+| 操作日志 | `/login_logs.php` |
+| 库存与装备 | `/inventory/` |
+| 表单中心 | `/forms/` |
+| 热环境监测（WBGT） | `/wbgt/` |
+| 成员公开检索 | `/search.php` |
 
-图标、名称和主题色在「系统设置 → PWA」里改，图标传一张 512×512 的 PNG 就行。
 
-手机没网时，队员端的操作会先存在手机里，联网后自动补发。**紧急报警也一样，没联网之前调度台收不到，真出事请直接打电话或用对讲机。**
+## 架构
 
-## 反馈和贡献
+```mermaid
+flowchart LR
+  browser[浏览器] --> server["server.js"]
+  server --> portal[门户]
+  server --> rms[RMS]
+  server --> rtls[RTLS]
+  server --> device[设备管理]
+  server --> inventory[库存]
+  server --> forms[表单]
+  server --> wbgt[WBGT]
+  portal --> mysql[(MySQL)]
+  rms --> mysql
+  rtls --> mysql
+  device --> mysql
+  inventory --> mysql
+  forms --> mysql
+  wbgt --> mysql
+  rtls --> mqtt[MQTT]
+  device --> mqtt
+  wbgt --> mqtt
+  wbgt --> pg[(PostgreSQL)]
+  probe[探头 / 串口设备] --> fwd[RS232 串口 / 现场客户端]
+  fwd --> device
+  te[定位终端] --> mqtt
+```
 
-有问题提 Issue，改了代码欢迎提 Pull Request。你提交的代码著作权还是你的，合并后和本项目用同一个许可发布。
+## 部署
 
-<a href="https://github.com/NorthCoastRescue/dispatch-system/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=NorthCoastRescue/dispatch-system" alt="贡献者">
-</a>
+首次安装会在本机生成 `.env` 并写入 `SESSION_SECRET`、数据库密码等。
+安装页同时支持填写可选的 WBGT 热环境数据库、MQTT / GB28181 / RS232 设备接入配置与网络/组织设置；未填写的项可在首次登录后到**系统设置** 补改。
+
+根目录 `.env` 的 `SESSION_SECRET` 必须是至少 16 位强随机串；未配置或仍是示例值时服务拒绝进入业务模式。
+
+```bash
+1.拉取仓库
+2.npm install 命令用来安装模块
+3.npm start 命令启动服务并在浏览器打开终端输出的网址开始初始配置（安装页会创建 .env 并建表）
+4.初始配置结束后服务会自动终止
+5.使用npm start 命令再次启动服务
+```
+
+已安装环境升级：不要删除现有 `.env` 和 `install.lock`。启动时不再删除旧表 `dispatch_logs`。生产库启用 `SCHEMA_MANAGED=1` 时，结构变更需先执行对应迁移脚本（应用启动会校验必需迁移）；代码更新与新增系统设置默认值需重启服务后生效。非保障期间请在系统设置里关闭公开上报。
+
+
+## PWA
+
+**前提**
+
+1. **必须用 HTTPS 域名访问**。Service Worker 与 **添加到主屏幕** 只在安全上下文生效。
+2. 走反向代理时，把根目录 `.env` 的 `TRUST_PROXY` 设为 `1`，否则登录 Cookie 可能异常。
+
+**图标**：只需一张 **512×512 的 PNG**，放到 `apps/_shared/public/pwa/icon-source.png`，
+或在 **系统设置-PWA-应用图标** 直接上传，不需要处理图片
+
+**安装名称 / 短名称 / 主题色**：**系统设置-PWA** 更改。
+
+**手机安装**：安卓 Chrome 打开会提示安装；苹果 Safari 点 **分享-添加到主屏幕** 。
+
+**离线服务**
+
+- Service Worker缓存应用外壳与静态资源，缓存策略写在 `apps/_shared/public/pwa/sw.js`。
+- 断网/弱网时响应终端可继续切换状态、包括接受/拒绝指派、上报事件、紧急报警；操作先存本机队列，恢复后进行状态回传。
+
+### 依赖
+
+| 必需 | 说明 |
+|------|------|
+| Node.js 20.9+ | |
+| MySQL | 账号需要有创建和修改数据库的权限 |
+
+| 可选 | 说明 |
+|------|------|
+| PostgreSQL | 不用 WBGT 可留空 |
+| MQTT Broker | RTLS / WBGT / 设备管理实时数据 |
 
 ## 许可
 
 Copyright © 2026 pqzou
 
-使用 [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)，全文见 [LICENSE](LICENSE)。
+使用 [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)，全文见 [LICENSE](LICENSE)
 
-非商业用途可以免费使用、修改和分发，但要保留许可和署名。改过的版本要写明基于本项目，不能说成是自己独立开发的。商业用途需要另外取得授权。
+非商业用途可以免费使用、修改和分发，但要保留许可和署名，改过的版本要写明基于本项目，禁止标注是由自己独立开发的，商业用途需要另外取得授权
+
+欢迎通过 Issue 反馈问题，也欢迎 Pull Request。贡献者对其提交并被合并的代码保留著作权，合并不发生权利转让；该部分随本仓库按同一许可向公众提供，贡献者将出现在 Git 提交记录与贡献者列表中。
+
+## 项目贡献者（Contributors）
+
+<a href="https://github.com/NorthCoastMedic/dispatch-system/graphs/contributors" target="_blank">
+  <img src="https://contrib.rocks/image?repo=NorthCoastMedic/dispatch-system"  alt="项目贡献者"/>
+</a>
+
