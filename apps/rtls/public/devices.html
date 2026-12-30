@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备管理</title>
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="admin-ui.css?v=c1207234428">
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <meta name="theme-color" content="#2d3c4c">
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/branding.js?v=20261222a" defer></script>
+</head>
+<body class="work-app rtls-page devices-page" data-brand-title-suffix>
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">设备管理</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <a class="workbar-link is-optional" href="/rtls/map_settings.html">地图配置</a>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="rtls-user" class="workbar-link rtls-user"></span>
+        </div>
+    </div>
+</header>
+
+<main class="work-page">
+    <div class="work-panel" style="margin-bottom:12px;padding:10px 12px;font-size:13px;">
+        设备管理已迁移到独立公共模块。本页仅保留查看；新增、编辑、停用和删除请前往
+        <a href="/device/devices.html">设备管理</a>。
+    </div>
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">定位设备</h1>
+            <p class="work-subtitle">GPS 终端台账。超过 5 分钟没有上报算离线。</p>
+        </div>
+        <button type="button" class="work-button primary" id="btn-add-device">新增设备</button>
+    </header>
+
+    <section class="work-panel" data-device-panel="gps" aria-label="设备列表">
+        <div class="rt-toolbar">
+            <input id="device-search" class="work-field rt-search" type="search" aria-label="搜索设备" placeholder="搜索名称、硬件 ID 或角色">
+            <select id="device-filter" class="work-field rt-filter" aria-label="按状态筛选">
+                <option value="">全部状态</option>
+                <option value="online">在线</option>
+                <option value="offline">离线</option>
+                <option value="low">低电量</option>
+                <option value="fault">故障</option>
+                <option value="disabled">已停用</option>
+                <option value="unbound">未绑定</option>
+            </select>
+            <span id="gps-count" class="rt-sum">0 台</span>
+            <span class="spacer"></span>
+            <button type="button" class="work-button" id="btn-refresh">刷新</button>
+        </div>
+        <div id="device-empty" class="rt-empty">正在读取设备…</div>
+        <div class="work-table-wrap">
+            <table class="work-table rt-table" id="device-table" hidden>
+                <thead>
+                    <tr>
+                        <th>名称</th>
+                        <th>硬件 ID</th>
+                        <th>角色</th>
+                        <th>绑定对象</th>
+                        <th>状态</th>
+                        <th>最后上报</th>
+                        <th class="col-actions">操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div class="modal-mask work-modal" id="device-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title" id="device-modal-title">新增设备</h3>
+        <div class="work-modal-body">
+            <div class="field">
+                <label for="dev-id">硬件 ID <span class="req">*</span></label>
+                <input type="text" id="dev-id" class="work-field" maxlength="100" placeholder="如 146515 或设备 UUID">
+            </div>
+            <div class="field">
+                <label for="dev-nick">设备名称</label>
+                <input type="text" id="dev-nick" class="work-field" maxlength="255" placeholder="如 张三 AED 01">
+            </div>
+            <div class="field-grid">
+                <div class="field">
+                    <label for="dev-role">角色</label>
+                    <select id="dev-role" class="work-field">
+                        <option value="AED">AED</option>
+                        <option value="救护员">救护员</option>
+                        <option value="观察员">观察员</option>
+                        <option value="救护车">救护车</option>
+                        <option value="default">未划分</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="dev-icon">图标</label>
+                    <select id="dev-icon" class="work-field">
+                        <option value="0">通用图标</option>
+                        <option value="1">急救图标</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="dev-remark">备注</label>
+                <textarea id="dev-remark" class="work-field" rows="3" maxlength="2000" placeholder="在大屏上点设备时显示"></textarea>
+            </div>
+            <div class="field">
+                <label for="dev-enabled">状态</label>
+                <select id="dev-enabled" class="work-field">
+                    <option value="1">启用，在大屏上显示</option>
+                    <option value="0">停用，不在大屏上显示</option>
+                </select>
+            </div>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-device-cancel">取消</button>
+            <button type="button" class="work-button primary" id="btn-device-save">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-mask work-modal" id="bind-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title" id="bind-modal-title">绑定设备</h3>
+        <div class="work-modal-body">
+            <p class="work-modal-lead" id="bind-device-label"></p>
+            <div class="field">
+                <label for="bind-type">对象类型</label>
+                <select id="bind-type" class="work-field">
+                    <option value="member">队员（不要求有系统账号）</option>
+                    <option value="unit">单位</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="bind-subject">绑定对象</label>
+                <select id="bind-subject" class="work-field"></select>
+            </div>
+            <div class="field" id="bind-custom-field" hidden>
+                <label for="bind-custom">名称</label>
+                <input type="text" id="bind-custom" class="work-field" maxlength="128" placeholder="如 1 号救护车">
+            </div>
+            <div class="field">
+                <label for="bind-reason">原因</label>
+                <input type="text" id="bind-reason" class="work-field" maxlength="120" placeholder="选填">
+            </div>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-bind-cancel">取消</button>
+            <button type="button" class="work-button primary" id="btn-bind-save">保存绑定</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-mask work-modal" id="history-modal" hidden>
+    <div class="work-modal-box is-wide">
+        <h3 class="work-modal-title" id="history-modal-title">绑定历史</h3>
+        <div class="work-modal-body">
+            <div id="history-body" class="work-table-wrap"></div>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-history-close">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script src="devices.js?v=c1207234428" defer></script>
+</body>
+</html>

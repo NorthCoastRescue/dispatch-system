@@ -1,5 +1,5 @@
 /**
- * 实体证件卡：与 volunteers.id_card_no 同步。
+ * 实体证件卡：与 members.id_card_no 同步。
  * 一人一卡；挂失保留绑定；可改回未绑定（不必另选一张卡）。
  */
 const crypto = require('crypto');
@@ -25,7 +25,7 @@ function normalizeNote(raw) {
     return String(raw == null ? '' : raw).trim().slice(0, 255);
 }
 
-function parseVolunteerId(raw) {
+function parseMemberId(raw) {
     if (raw == null || String(raw).trim() === '') return null;
     const n = parseInt(raw, 10);
     if (!n) return null;
@@ -39,6 +39,7 @@ function newScanToken() {
 let tokenReady = null;
 
 async function ensureScanTokens() {
+    if (require('../../_shared/schemaContract').managed()) return true;
     if (tokenReady) return tokenReady;
     tokenReady = (async () => {
         const [cols] = await pool.query("SHOW COLUMNS FROM id_cards LIKE 'scan_token'");
@@ -103,42 +104,42 @@ async function requireCard(conn, id) {
     return card;
 }
 
-async function requireVolunteer(conn, volunteerId) {
-    const [rows] = await conn.query('SELECT id, name, badge_number, id_card_no FROM volunteers WHERE id=?', [volunteerId]);
+async function requireMember(conn, memberId) {
+    const [rows] = await conn.query('SELECT id, name, badge_number, id_card_no FROM members WHERE id=?', [memberId]);
     if (!rows.length) throw new IdCardError('未找到要绑定的队员。');
     return rows[0];
 }
 
-async function clearVolCardNo(conn, volunteerId, cardNo) {
-    if (!volunteerId) return;
+async function clearVolCardNo(conn, memberId, cardNo) {
+    if (!memberId) return;
     await conn.query(
-        'UPDATE volunteers SET id_card_no=NULL WHERE id=? AND id_card_no=?',
-        [volunteerId, cardNo]
+        'UPDATE members SET id_card_no=NULL WHERE id=? AND id_card_no=?',
+        [memberId, cardNo]
     );
 }
 
-async function releaseOtherCardsOfVolunteer(conn, volunteerId, exceptCardId) {
+async function releaseOtherCardsOfMember(conn, memberId, exceptCardId) {
     const [rows] = await conn.query(
-        'SELECT id, card_no, status FROM id_cards WHERE volunteer_id=? AND id<>?',
-        [volunteerId, exceptCardId || 0]
+        'SELECT id, card_no, status FROM id_cards WHERE member_id=? AND id<>?',
+        [memberId, exceptCardId || 0]
     );
     for (const row of rows) {
         const nextStatus = row.status === 'lost' ? 'lost' : 'unbound';
         await conn.query(
-            'UPDATE id_cards SET volunteer_id=NULL, status=? WHERE id=?',
+            'UPDATE id_cards SET member_id=NULL, status=? WHERE id=?',
             [nextStatus, row.id]
         );
-        await clearVolCardNo(conn, volunteerId, row.card_no);
+        await clearVolCardNo(conn, memberId, row.card_no);
     }
 }
 
 /**
- * volunteerId 为 null：解绑，status 改为 unbound。
+ * memberId 为 null：解绑，status 改为 unbound。
  * 有队员：一人一卡，先解绑该队员其它证；若本证已挂失则仍为 lost。
  */
-async function applyBinding(conn, card, volunteerId) {
-    const prevVid = card.volunteer_id ? Number(card.volunteer_id) : null;
-    const vid = volunteerId || null;
+async function applyBinding(conn, card, memberId) {
+    const prevVid = card.member_id ? Number(card.member_id) : null;
+    const vid = memberId || null;
 
     if (prevVid && prevVid !== vid) {
         await clearVolCardNo(conn, prevVid, card.card_no);
@@ -146,29 +147,29 @@ async function applyBinding(conn, card, volunteerId) {
 
     if (!vid) {
         await conn.query(
-            'UPDATE id_cards SET volunteer_id=NULL, status=? WHERE id=?',
+            'UPDATE id_cards SET member_id=NULL, status=? WHERE id=?',
             ['unbound', card.id]
         );
         if (prevVid) await clearVolCardNo(conn, prevVid, card.card_no);
         return { unbound: true, switchedFrom: prevVid };
     }
 
-    const vol = await requireVolunteer(conn, vid);
-    await releaseOtherCardsOfVolunteer(conn, vid, card.id);
+    const vol = await requireMember(conn, vid);
+    await releaseOtherCardsOfMember(conn, vid, card.id);
     const status = card.status === 'lost' ? 'lost' : 'bound';
     await conn.query(
-        'UPDATE id_cards SET volunteer_id=?, status=? WHERE id=?',
+        'UPDATE id_cards SET member_id=?, status=? WHERE id=?',
         [vid, status, card.id]
     );
-    await conn.query('UPDATE volunteers SET id_card_no=? WHERE id=?', [card.card_no, vid]);
-    return { unbound: false, volunteer: vol, status };
+    await conn.query('UPDATE members SET id_card_no=? WHERE id=?', [card.card_no, vid]);
+    return { unbound: false, member: vol, status };
 }
 
-async function createCard({ cardNo, note, volunteerId }) {
+async function createCard({ cardNo, note, memberId }) {
     await ensureScanTokens();
     const no = normalizeCardNo(cardNo);
     const noteVal = normalizeNote(note);
-    const vid = parseVolunteerId(volunteerId);
+    const vid = parseMemberId(memberId);
     return withTx(async (conn) => {
         const [dup] = await conn.query('SELECT id FROM id_cards WHERE card_no=?', [no]);
         if (dup.length) throw new IdCardError('证件号已存在。');
@@ -176,7 +177,7 @@ async function createCard({ cardNo, note, volunteerId }) {
         for (let i = 0; i < 6; i++) {
             try {
                 [ins] = await conn.query(
-                    "INSERT INTO id_cards (card_no, scan_token, note, volunteer_id, status) VALUES (?, ?, ?, NULL, 'unbound')",
+                    "INSERT INTO id_cards (card_no, scan_token, note, member_id, status) VALUES (?, ?, ?, NULL, 'unbound')",
                     [no, newScanToken(), noteVal]
                 );
                 break;
@@ -190,9 +191,9 @@ async function createCard({ cardNo, note, volunteerId }) {
     });
 }
 
-async function saveCard({ id, note, volunteerId }) {
+async function saveCard({ id, note, memberId }) {
     const noteVal = normalizeNote(note);
-    const vid = parseVolunteerId(volunteerId);
+    const vid = parseMemberId(memberId);
     return withTx(async (conn) => {
         const card = await requireCard(conn, id);
         await conn.query('UPDATE id_cards SET note=? WHERE id=?', [noteVal, card.id]);
@@ -212,7 +213,7 @@ async function loseCard(id) {
 async function restoreCard(id) {
     return withTx(async (conn) => {
         const card = await requireCard(conn, id);
-        const status = card.volunteer_id ? 'bound' : 'unbound';
+        const status = card.member_id ? 'bound' : 'unbound';
         await conn.query('UPDATE id_cards SET status=? WHERE id=?', [status, card.id]);
         return { ...card, status };
     });
@@ -221,8 +222,8 @@ async function restoreCard(id) {
 async function deleteCard(id) {
     return withTx(async (conn) => {
         const card = await requireCard(conn, id);
-        if (card.volunteer_id) {
-            await clearVolCardNo(conn, card.volunteer_id, card.card_no);
+        if (card.member_id) {
+            await clearVolCardNo(conn, card.member_id, card.card_no);
         }
         await conn.query('DELETE FROM id_cards WHERE id=?', [card.id]);
         return card;
@@ -232,19 +233,19 @@ async function deleteCard(id) {
 async function listCards() {
     await ensureScanTokens();
     const [rows] = await pool.query(
-        `SELECT c.id, c.card_no, c.scan_token, c.note, c.volunteer_id, c.status, c.created_at, c.updated_at,
-                v.name AS volunteer_name, v.badge_number AS volunteer_badge
+        `SELECT c.id, c.card_no, c.scan_token, c.note, c.member_id, c.status, c.created_at, c.updated_at,
+                v.name AS member_name, v.badge_number AS member_badge
          FROM id_cards c
-         LEFT JOIN volunteers v ON v.id = c.volunteer_id
+         LEFT JOIN members v ON v.id = c.member_id
          ORDER BY c.id DESC`
     );
     return rows;
 }
 
-const CARD_LOOKUP_SQL = `SELECT c.id, c.card_no, c.scan_token, c.note, c.volunteer_id, c.status,
+const CARD_LOOKUP_SQL = `SELECT c.id, c.card_no, c.scan_token, c.note, c.member_id, c.status,
                 v.id AS vol_id, v.name, v.badge_number, v.blood_type, v.join_date, v.status AS vol_status, v.avatar_url
          FROM id_cards c
-         LEFT JOIN volunteers v ON v.id = c.volunteer_id`;
+         LEFT JOIN members v ON v.id = c.member_id`;
 
 async function getByCardNo(cardNo) {
     await ensureScanTokens();
@@ -256,11 +257,11 @@ async function getByCardNo(cardNo) {
     return byNo[0] || null;
 }
 
-async function unbindCardsOfDeletedVolunteer(volunteerId) {
-    if (!volunteerId) return;
+async function unbindCardsOfDeletedMember(memberId) {
+    if (!memberId) return;
     await pool.query(
-        "UPDATE id_cards SET volunteer_id=NULL, status=IF(status='lost','lost','unbound') WHERE volunteer_id=?",
-        [volunteerId]
+        "UPDATE id_cards SET member_id=NULL, status=IF(status='lost','lost','unbound') WHERE member_id=?",
+        [memberId]
     );
 }
 
@@ -274,5 +275,5 @@ module.exports = {
     listCards,
     getByCardNo,
     ensureScanTokens,
-    unbindCardsOfDeletedVolunteer
+    unbindCardsOfDeletedMember
 };

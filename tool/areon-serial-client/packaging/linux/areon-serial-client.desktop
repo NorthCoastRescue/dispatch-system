@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AREON Serial Client
+Name[zh_CN]=AREON 串口客户端
+Comment=AREON RS232 串口采集客户端管理界面
+Exec=/usr/bin/areon-serial-client-ui
+Icon=areon-serial-client
+Terminal=false
+Categories=Utility;Network;
+StartupNotify=true

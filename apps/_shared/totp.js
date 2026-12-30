@@ -64,20 +64,26 @@ function totpAt(secret, timeSec, digits, period) {
     return hotp(base32Decode(secret), counter, digits || 6);
 }
 
-function verifyTotp(secret, code, opts) {
+/** 返回命中的时间步（用于防重放），未命中返回 null */
+function verifyTotpStep(secret, code, opts) {
     const digits = (opts && opts.digits) || 6;
     const period = (opts && opts.period) || 30;
     const window = opts && opts.window != null ? opts.window : 1;
     const expected = String(code || '').replace(/\s/g, '');
-    if (!/^\d{6,8}$/.test(expected)) return false;
+    if (!/^\d{6,8}$/.test(expected)) return null;
     const now = Math.floor(Date.now() / 1000);
     for (let w = -window; w <= window; w++) {
-        const gen = totpAt(secret, now + w * period, digits, period);
+        const step = Math.floor((now + w * period) / period);
+        const gen = totpAt(secret, step * period, digits, period);
         const a = Buffer.from(gen, 'utf8');
         const b = Buffer.from(expected.padStart(digits, '0').slice(-digits), 'utf8');
-        if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) return step;
     }
-    return false;
+    return null;
+}
+
+function verifyTotp(secret, code, opts) {
+    return verifyTotpStep(secret, code, opts) != null;
 }
 
 function otpauthUrl(secret, account, issuer) {
@@ -89,6 +95,7 @@ function otpauthUrl(secret, account, issuer) {
 module.exports = {
     generateSecret,
     verifyTotp,
+    verifyTotpStep,
     otpauthUrl,
     totpAt
 };

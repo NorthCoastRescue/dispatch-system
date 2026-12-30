@@ -1,4 +1,4 @@
-/**
+﻿﻿/**
  * 平台统一主题令牌 + 切换按钮
  * 与 RMS 同一套亮/暗语义：暗色≈指挥台，亮色≈监视屏
  * html[data-theme=light|dark]
@@ -37,6 +37,27 @@ html[data-theme="light"] {
     --pt-toolbar-text: #ffffff;
     --pt-nav-active-bg: #ffffff;
     --pt-nav-active-fg: #0056b3;
+    /* 语义状态色（与地图圆点、SLA 共用同一套语义，不得各页自行定义） */
+    --pt-success: #16a34a;
+    --pt-warning: #d97706;
+    --pt-info: #0ea5e9;
+    --pt-danger-soft: rgba(220, 38, 38, 0.08);
+    --pt-sla-ok: #16a34a;
+    --pt-sla-warn: #d97706;
+    --pt-sla-over: #dc2626;
+    --pt-focus-ring: rgba(0, 86, 179, 0.35);
+    /* 间距 / 圆角 / 字号 / 表格密度 */
+    --pt-space-1: 4px;
+    --pt-space-2: 8px;
+    --pt-space-3: 12px;
+    --pt-space-4: 16px;
+    --pt-radius-1: 2px;
+    --pt-radius-2: 4px;
+    --pt-font-xs: 11px;
+    --pt-font-sm: 12px;
+    --pt-font-md: 13px;
+    --pt-font-lg: 15px;
+    --pt-row-h: 40px;
 }
 
 /* ---- 共享令牌：暗色 ---- */
@@ -63,7 +84,65 @@ html[data-theme="dark"] {
     --pt-toolbar-text: #f3f7fc;
     --pt-nav-active-bg: #ffffff;
     --pt-nav-active-fg: #0d3a6e;
+    /* 语义状态色：暗色下提高亮度，保证与深色面板的对比度 */
+    --pt-success: #4ade80;
+    --pt-warning: #fbbf24;
+    --pt-info: #38bdf8;
+    --pt-danger-soft: rgba(248, 113, 113, 0.14);
+    --pt-sla-ok: #4ade80;
+    --pt-sla-warn: #fbbf24;
+    --pt-sla-over: #f87171;
+    --pt-focus-ring: rgba(21, 132, 224, 0.45);
 }
+
+/* ---- 账号下拉中的主题三选一（亮色 / 暗色 / 跟随系统） ---- */
+[data-theme-menu] .ptn-menu-label {
+    padding: 8px 14px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--pt-muted, #64748b);
+}
+[data-theme-menu] .ptn-theme-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 9px 14px;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+    color: var(--pt-text-2, #334155);
+}
+[data-theme-menu] .ptn-theme-item:hover { background: var(--pt-hover, #f1f5f9); }
+[data-theme-menu] .ptn-theme-item.is-active {
+    color: var(--pt-accent, #0056b3);
+    background: rgba(0, 86, 179, 0.08);
+}
+[data-theme-menu] .ptn-theme-check {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--pt-accent, #0056b3);
+}
+[data-theme-menu] .ptn-menu-divider {
+    height: 1px;
+    margin: 2px 0;
+    background: var(--pt-border, #e2e8f0);
+}
+html[data-theme="dark"] [data-theme-menu] .ptn-theme-item { color: var(--pt-text-2, #b8c7da); }
+html[data-theme="dark"] [data-theme-menu] .ptn-theme-item:hover { background: rgba(148, 163, 184, 0.12); }
+html[data-theme="dark"] [data-theme-menu] .ptn-theme-item.is-active {
+    color: #7db7ff;
+    background: rgba(56, 189, 248, 0.14);
+}
+html[data-theme="dark"] [data-theme-menu] .ptn-theme-check { color: #7db7ff; }
 
 /* ---- 主题切换按钮（与 RMS 同款） ---- */
 .rms-theme-toggle-wrap {
@@ -75,6 +154,7 @@ html[data-theme="dark"] {
     align-items: center;
     gap: 0.35rem;
     padding: 0.35rem 0.7rem;
+    min-height: 34px;
     border: 1px solid var(--pt-toolbar-border, rgba(255,255,255,0.25));
     background: var(--pt-toolbar-bg, rgba(255,255,255,0.1));
     color: var(--pt-toolbar-text, #fff);
@@ -91,17 +171,17 @@ html[data-theme="dark"] {
     filter: brightness(1.08);
 }
 .rms-theme-toggle-ico {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 50%;
-    border: 1.5px solid currentColor;
-    background: currentColor;
-    opacity: 0.85;
-    box-shadow: inset -0.28rem 0 0 0 var(--pt-header, #0056b3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    opacity: 0.92;
 }
-html[data-theme="light"] .rms-theme-toggle-ico {
-    background: transparent;
-    box-shadow: inset -0.28rem 0 0 0 currentColor;
+.rms-theme-toggle-ico svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 /* 顶栏内切换钮：与导航按钮同款纯文字 */
@@ -116,16 +196,12 @@ html[data-theme="light"] .rms-theme-toggle-ico {
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
-    gap: 0;
+    gap: 0.3rem;
 }
 .top-nav .rms-theme-toggle:hover,
 .nav-links .rms-theme-toggle:hover {
     filter: none;
     background: rgba(0, 0, 0, 0.22);
-}
-.top-nav .rms-theme-toggle-ico,
-.nav-links .rms-theme-toggle-ico {
-    display: none;
 }
 .header-right .rms-theme-toggle {
     border: 0;
@@ -135,16 +211,79 @@ html[data-theme="light"] .rms-theme-toggle-ico {
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
-    gap: 0;
+    gap: 0.3rem;
 }
 .header-right .rms-theme-toggle:hover {
     filter: none;
     text-decoration: underline;
 }
-.header-right .rms-theme-toggle-ico {
-    display: none;
-}
 .site-header .rms-theme-toggle {
     min-height: 2rem;
     border-radius: 0;
+}
+
+/* ---- 尺寸令牌：日夜主题共用，避免暗色下回落到浏览器默认值 ---- */
+html[data-theme] {
+    --pt-radius-0: 0;
+    --pt-radius-1: 2px;
+    --pt-radius-2: 4px;
+    --pt-font-xs: 11px;
+    --pt-font-sm: 12px;
+    --pt-font-md: 13px;
+    --pt-font-lg: 15px;
+    --pt-row-h: 40px;
+    --pt-shadow-panel: none;
+}
+
+/* ---- 统一页面层级：左上返回 + 面包屑 ---- */
+.pn-pagebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0 0 10px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--pt-border, #c2c8d0);
+}
+.pn-pagebar .spacer { flex: 1 1 auto; }
+.pn-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--work-input, #bfc8d1);
+    border-radius: 3px;
+    background: linear-gradient(var(--work-btn-top, #fff), var(--work-btn-bottom, #eef1f4));
+    color: var(--pt-text-2, #334155);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.pn-back-btn:hover { background: var(--work-btn-hover, #e6eaee); color: var(--pt-text, #1e293b); }
+.pn-back-btn:active { box-shadow: inset 0 2px 3px rgba(0, 0, 0, .12); }
+.pn-back-btn:focus-visible { outline: 2px solid var(--pt-focus-ring, rgba(0, 86, 179, .35)); outline-offset: 1px; }
+.pn-back-btn svg { width: 14px; height: 14px; display: block; }
+.pn-crumbs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--pt-muted, #64748b);
+    min-width: 0;
+}
+.pn-crumbs a { color: var(--pt-text-2, #334155); text-decoration: none; }
+.pn-crumbs a:hover { text-decoration: underline; }
+.pn-crumbs .pn-sep { color: var(--pt-muted, #94a3b8); }
+.pn-crumbs [aria-current="page"] { color: var(--pt-text, #1e293b); font-weight: 600; }
+.pn-page-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--pt-text, #1e293b); }
+@media (max-width: 640px) {
+    .pn-pagebar { gap: 8px; }
+    .pn-back-btn { min-height: 40px; padding: 0 12px; }
+    .pn-crumbs { flex-basis: 100%; }
 }

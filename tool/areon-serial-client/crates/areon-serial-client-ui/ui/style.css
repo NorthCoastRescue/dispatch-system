@@ -1,0 +1,103 @@
+:root {
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --border: #dde3ea;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --primary: #1d6feb;
+  --ok: #067647;
+  --warn: #b54708;
+  --err: #b42318;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; background: #10233f; color: #fff;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .muted { color: #b9c7db; font-size: 12px; }
+.top-status { display: flex; gap: 8px; }
+.pill {
+  padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.14);
+  font-size: 12px;
+}
+.pill.ok { background: #0e7a4e; }
+.pill.err { background: #a6301b; }
+.pill.warn { background: #a56a12; }
+.tabs {
+  display: flex; gap: 4px; padding: 0 16px; background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  border: 0; background: transparent; padding: 11px 16px; cursor: pointer;
+  color: var(--muted); border-bottom: 2px solid transparent;
+}
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+main { padding: 16px 20px 32px; }
+.page { display: none; }
+.page.active { display: block; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+.card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 14px;
+}
+.card .label { color: var(--muted); font-size: 12px; }
+.card .value { font-size: 20px; font-weight: 600; margin-top: 6px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  padding: 16px; margin-bottom: 16px;
+}
+.panel h3 { margin: 0 0 12px; font-size: 15px; }
+.form-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 16px;
+}
+label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+input, select {
+  padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 13px; color: var(--text); background: #fff;
+}
+input[type="checkbox"] { width: auto; }
+.inline { display: flex; align-items: center; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+button {
+  padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border);
+  background: #fff; cursor: pointer; font-size: 13px;
+}
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.hint { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+.muted { color: var(--muted); font-size: 12px; }
+.table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+.table th, .table td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+.table th { color: var(--muted); font-weight: 500; }
+.debug-list { max-height: 460px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.debug-item {
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+  font-family: Consolas, "Courier New", monospace; font-size: 12px; white-space: pre-wrap;
+  word-break: break-all;
+}
+.debug-item .meta { color: var(--muted); }
+.logs {
+  background: #0f172a; color: #dbe6f5; border-radius: 6px; padding: 10px;
+  min-height: 80px; max-height: 260px; overflow: auto; font-size: 12px;
+  white-space: pre-wrap; word-break: break-all;
+}
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 16px; }
+.kv div { display: flex; gap: 8px; }
+.kv .k { color: var(--muted); min-width: 96px; }
+@media (max-width: 720px) {
+  main { padding: 12px; }
+  .topbar { flex-direction: column; gap: 8px; align-items: flex-start; }
+  .table { display: block; overflow-x: auto; white-space: nowrap; }
+}

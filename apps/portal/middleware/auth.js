@@ -1,23 +1,26 @@
-const { ensureUnifiedSession } = require('../../_shared/session');
+/**
+ * Portal 认证/授权中间件：统一委托 authGuard（中央访问控制），保留页面跳转语义。
+ */
+const authGuard = require('../../_shared/authGuard');
+
+const pageOpts = {
+    loginPath: '/login.php',
+    backHref: '/dashboard.php',
+    denyText: '您的账号没有该功能的访问权限。'
+};
 
 function requireLogin(req, res, next) {
-    if (!ensureUnifiedSession(req)) {
-        return res.redirect('/login.php?redirect=' + encodeURIComponent(req.originalUrl || '/dashboard.php'));
-    }
-    next();
+    return authGuard.requireAuth(pageOpts)(req, res, next);
 }
 
-function requireAdmin(req, res, next) {
-    const user = ensureUnifiedSession(req);
-    if (!user) {
-        return res.redirect('/login.php');
-    }
-    if (user.role !== 'admin') {
-        return res.status(403).send(
-            '<h1>403 禁止访问</h1><p>该功能仅限管理员使用。</p><a href="/dashboard.php">返回主页</a>'
-        );
-    }
-    next();
+function requirePermission(perm) {
+    return authGuard.requirePermission(perm, pageOpts);
 }
 
-module.exports = { requireLogin, requireAdmin };
+function requireSuperAdmin(req, res, next) {
+    return authGuard.requireSuperAdmin(Object.assign({}, pageOpts, {
+        denyText: '仅超级管理员可访问。'
+    }))(req, res, next);
+}
+
+module.exports = { requireLogin, requirePermission, requireSuperAdmin };

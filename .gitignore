@@ -30,6 +30,7 @@ apps/portal/avatars/*
 !apps/portal/avatars/.gitkeep
 apps/rtls/uploads/*
 !apps/rtls/uploads/.gitkeep
+apps/forms/uploads/*
 
 # editor / OS
 .idea/
@@ -38,5 +39,22 @@ apps/rtls/uploads/*
 *.tmp
 _audit_tmp.js
 
+# 开发目录
+_dev/
+
+# 开发/测试环境
+.test-env/
+.sync-backup/
+.deploy-backup/
 # backups (local only)
 *_backup_*/
+
+# database migration artifacts (contain production data, never commit)
+migration-backups/
+# 生成器导出的结构快照
+apps/_shared/sql/schema.generated.sql
+
+# GB28181 协议服务运行产物
+services/gb28181/logs/
+services/gb28181/run/
+services/gb28181/data/

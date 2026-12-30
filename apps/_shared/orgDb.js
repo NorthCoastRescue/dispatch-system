@@ -1,29 +1,19 @@
 /**
- * 组织主库连接（门户 .env）。会话与刷新令牌与系统设置共用。
+ * 组织主库连接（统一数据库）
+ *
+ * 历史名称保留：getOrgPool() 现为统一 Core Pool 的兼容别名。
+ * 实际池管理与配置见 apps/_shared/db.js。
  */
-const path = require('path');
-const mysql = require('mysql2/promise');
-const { loadLocalEnv, envGet } = require('./env');
+'use strict';
 
-let pool = null;
+const { getCorePool } = require('./db');
 
 function getOrgPool() {
-    if (pool) return pool;
-    const portalEnv = loadLocalEnv(path.join(__dirname, '..', 'portal'));
-    pool = mysql.createPool({
-        host: envGet(portalEnv, 'DB_HOST', '127.0.0.1'),
-        port: Number(envGet(portalEnv, 'DB_PORT', '3306')),
-        user: envGet(portalEnv, 'DB_USER', 'org'),
-        password: envGet(portalEnv, 'DB_PASSWORD', ''),
-        database: envGet(portalEnv, 'DB_NAME', 'org'),
-        waitForConnections: true,
-        connectionLimit: 10,
-        charset: 'utf8mb4'
-    });
-    return pool;
+    return getCorePool();
 }
 
 async function ensureSessionTables(db) {
+    if (require('./schemaContract').managed()) return true;
     const conn = db || getOrgPool();
     await conn.query(`
         CREATE TABLE IF NOT EXISTS sessions (
@@ -40,7 +30,7 @@ async function ensureSessionTables(db) {
           user_id INT NOT NULL,
           username VARCHAR(64) NULL,
           role VARCHAR(32) NULL,
-          volunteer_id INT NULL,
+          member_id INT NULL,
           family_id VARCHAR(64) NOT NULL,
           exp INT UNSIGNED NOT NULL,
           revoked TINYINT NOT NULL DEFAULT 0,

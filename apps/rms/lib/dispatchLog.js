@@ -7,6 +7,7 @@
  */
 const crypto = require('crypto');
 const deviceInfo = require('../../_shared/deviceInfo');
+const assignmentStore = require('./assignmentStore');
 
 const STATUS_LABEL = {
     1: '待命',
@@ -19,6 +20,39 @@ const STATUS_LABEL = {
 
 let ensured = false;
 
+function orgValues(value) {
+    const v = value || {};
+    return {
+        branchId: Number(v.branchId != null ? v.branchId : v.branch_id) || 0,
+        siteId: Number(v.siteId != null ? v.siteId : v.site_id) || 0,
+        agencyId: Number(v.agencyId != null ? v.agencyId : v.agency_id) || 0
+    };
+}
+
+async function eventOrg(db, eventId) {
+    if (!eventId) return { branchId: 0, siteId: 0, agencyId: 0 };
+    const [rows] = await db.query(
+        'SELECT branch_id, site_id, agency_id FROM events WHERE id=? LIMIT 1',
+        [Number(eventId) || 0]
+    );
+    return orgValues(rows[0]);
+}
+
+async function userOrg(db, userId) {
+    if (!userId) return { branchId: 0, siteId: 0, agencyId: 0 };
+    const [rows] = await db.query(
+        `SELECT COALESCE(m.branch_id, s.branch_id) AS branch_id,
+                COALESCE(m.site_id, a.site_id) AS site_id,
+                COALESCE(m.agency_id, 0) AS agency_id
+           FROM users u LEFT JOIN members m ON m.id=u.member_id
+           LEFT JOIN agencies a ON a.id=m.agency_id
+           LEFT JOIN sites s ON s.id=COALESCE(m.site_id,a.site_id)
+          WHERE u.id=? LIMIT 1`,
+        [Number(userId) || 0]
+    );
+    return orgValues(rows[0]);
+}
+
 function toDetail(detail) {
     if (detail == null) return null;
     if (typeof detail === 'string') return detail.slice(0, 8000);
@@ -30,6 +64,7 @@ function toDetail(detail) {
 }
 
 async function ensureRmsLogTables(db) {
+    if (require('../../_shared/schemaContract').managed()) return true;
     if (!db || ensured) return;
     await db.query(`
         CREATE TABLE IF NOT EXISTS rms_status_logs (
@@ -98,9 +133,18 @@ async function ensureRmsLogTables(db) {
     `);
     // 待接受指派
     for (const [table, cols] of [
-        ['rms_status_logs', [['device', 'VARCHAR(255) NULL'], ['user_agent', 'VARCHAR(512) NULL']]],
-        ['rms_event_logs', [['device', 'VARCHAR(255) NULL'], ['user_agent', 'VARCHAR(512) NULL']]],
-        ['dispatch_message_logs', [['ip', 'VARCHAR(64) NULL'], ['device', 'VARCHAR(255) NULL'], ['user_agent', 'VARCHAR(512) NULL']]]
+        ['rms_status_logs', [
+            ['device', 'VARCHAR(255) NULL'], ['user_agent', 'VARCHAR(512) NULL'],
+            ['branch_id', 'INT UNSIGNED NULL'], ['site_id', 'INT UNSIGNED NULL'], ['agency_id', 'INT UNSIGNED NULL']
+        ]],
+        ['rms_event_logs', [
+            ['device', 'VARCHAR(255) NULL'], ['user_agent', 'VARCHAR(512) NULL'],
+            ['branch_id', 'INT UNSIGNED NULL'], ['site_id', 'INT UNSIGNED NULL'], ['agency_id', 'INT UNSIGNED NULL']
+        ]],
+        ['dispatch_message_logs', [
+            ['ip', 'VARCHAR(64) NULL'], ['device', 'VARCHAR(255) NULL'], ['user_agent', 'VARCHAR(512) NULL'],
+            ['branch_id', 'INT UNSIGNED NULL'], ['site_id', 'INT UNSIGNED NULL'], ['agency_id', 'INT UNSIGNED NULL']
+        ]]
     ]) {
         for (const [col, def] of cols) {
             try {
@@ -127,11 +171,15 @@ async function ensureRmsLogTables(db) {
 async function writeStatusLog(db, entry = {}) {
     if (!db) return;
     try {
+        const org = entry.branchId != null || entry.branch_id != null
+            ? orgValues(entry)
+            : (entry.eventId != null ? await eventOrg(db, entry.eventId) : await userOrg(db, entry.targetUserId));
         await db.query(
             `INSERT INTO rms_status_logs
              (action, from_status, to_status, actor_user_id, actor_username,
-              target_user_id, target_username, event_id, event_title, summary, detail, ip, device, user_agent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?)`,
+              target_user_id, target_username, event_id, event_title, summary, detail, ip, device, user_agent,
+              branch_id, site_id, agency_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?, ?, ?, ?)`,
             [
                 String(entry.action || 'change_status').slice(0, 64),
                 entry.fromStatus != null ? Number(entry.fromStatus) : null,
@@ -146,7 +194,8 @@ async function writeStatusLog(db, entry = {}) {
                 toDetail(entry.detail),
                 entry.ip != null ? String(entry.ip).slice(0, 64) : null,
                 entry.device != null ? String(entry.device).slice(0, 255) : null,
-                entry.userAgent != null ? String(entry.userAgent).slice(0, 512) : null
+                entry.userAgent != null ? String(entry.userAgent).slice(0, 512) : null,
+                org.branchId || null, org.siteId || null, org.agencyId || null
             ]
         );
     } catch (err) {
@@ -157,11 +206,14 @@ async function writeStatusLog(db, entry = {}) {
 async function writeEventLog(db, entry = {}) {
     if (!db || entry.eventId == null) return;
     try {
+        const org = entry.branchId != null || entry.branch_id != null
+            ? orgValues(entry) : await eventOrg(db, entry.eventId);
         await db.query(
             `INSERT INTO rms_event_logs
              (action, actor_user_id, actor_username, target_user_id, target_username,
-              event_id, event_title, summary, detail, ip, device, user_agent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?)`,
+              event_id, event_title, summary, detail, ip, device, user_agent,
+              branch_id, site_id, agency_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?, ?, ?, ?)`,
             [
                 String(entry.action || 'unknown').slice(0, 64),
                 entry.actorUserId != null ? entry.actorUserId : null,
@@ -174,23 +226,29 @@ async function writeEventLog(db, entry = {}) {
                 toDetail(entry.detail),
                 entry.ip != null ? String(entry.ip).slice(0, 64) : null,
                 entry.device != null ? String(entry.device).slice(0, 255) : null,
-                entry.userAgent != null ? String(entry.userAgent).slice(0, 512) : null
+                entry.userAgent != null ? String(entry.userAgent).slice(0, 512) : null,
+                org.branchId || null, org.siteId || null, org.agencyId || null
             ]
         );
     } catch (err) {
         console.error('[rms_event_logs]', err.message);
     }
+    // 阶段 1 双写：事件指派同步到 event_assignments（内部自捕获异常，不影响主流程）
+    await assignmentStore.syncFromAction(db, entry);
 }
 
 async function writeMessageLog(db, entry = {}) {
     if (!db || entry.recipientUserId == null) return null;
     try {
+        const org = entry.branchId != null || entry.branch_id != null
+            ? orgValues(entry) : await userOrg(db, entry.recipientUserId);
         const [result] = await db.query(
             `INSERT INTO dispatch_message_logs
              (kind, channel, batch_id, actor_user_id, actor_username,
               recipient_user_id, recipient_username, recipient_display_name,
-              scope, scope_label, message, detail, ip, device, user_agent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?)`,
+              scope, scope_label, message, detail, ip, device, user_agent,
+              branch_id, site_id, agency_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?, ?, ?, ?)`,
             [
                 entry.kind || 'unicast',
                 String(entry.channel || 'terminal').slice(0, 16),
@@ -206,7 +264,8 @@ async function writeMessageLog(db, entry = {}) {
                 toDetail(entry.detail),
                 entry.ip != null ? String(entry.ip).slice(0, 64) : null,
                 entry.device != null ? String(entry.device).slice(0, 255) : null,
-                entry.userAgent != null ? String(entry.userAgent).slice(0, 512) : null
+                entry.userAgent != null ? String(entry.userAgent).slice(0, 512) : null,
+                org.branchId || null, org.siteId || null, org.agencyId || null
             ]
         );
         return result.insertId || null;
@@ -232,7 +291,7 @@ function actorFromSocket(socket) {
             ? { id: sess.user_id, username: sess.username }
             : null);
         if (!user) return { actorUserId: null, actorUsername: null };
-        const fp = deviceInfo.fromReq(req, true);
+        const fp = deviceInfo.fromReq(req);
         return {
             actorUserId: user.id || null,
             actorUsername: user.username || null,
@@ -247,14 +306,12 @@ function actorFromSocket(socket) {
 
 function clientIp(req) {
     if (!req) return null;
-    const xf = req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip']);
-    if (xf) return String(xf).split(',')[0].trim();
-    return req.socket && req.socket.remoteAddress ? String(req.socket.remoteAddress) : null;
+    return deviceInfo.fromReq(req).ip || null;
 }
 
 function deviceFromReq(req) {
     if (!req) return { ip: null, device: null, userAgent: null };
-    const fp = deviceInfo.fromReq(req, true);
+    const fp = deviceInfo.fromReq(req);
     return { ip: fp.ip, device: fp.device, userAgent: fp.userAgent };
 }
 
@@ -280,5 +337,7 @@ module.exports = {
     actorFromSocket,
     clientIp,
     deviceFromReq,
+    eventOrg,
+    userOrg,
     STATUS_LABEL
 };

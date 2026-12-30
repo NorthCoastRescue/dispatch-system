@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
+const authCore = require('../../_shared/authCore');
 
 function escapeHtml(str) {
     return String(str ?? '')
@@ -19,30 +19,21 @@ function ensureCsrf(req) {
 
 function verifyCsrf(req) {
     const token = req.body && req.body.csrf_token;
-    return token && req.session.csrf_token && token === req.session.csrf_token;
+    const expect = req.session && req.session.csrf_token;
+    if (!token || !expect) return false;
+    const a = Buffer.from(String(token), 'utf8');
+    const b = Buffer.from(String(expect), 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-async function verifyPassword(plain, hash) {
-    if (!hash) return false;
-    if (hash.startsWith('$2a$') || hash.startsWith('$2b$') || hash.startsWith('$2y$')) {
-        const normalized = hash.replace(/^\$2y\$/, '$2b$');
-        return bcrypt.compare(plain, normalized);
-    }
-    // 开源版仅接受 bcrypt；拒绝明文哈希兼容
-    return false;
-}
-
-async function hashPassword(plain) {
-    return bcrypt.hash(plain, 10);
-}
-
-function passwordMeetsPolicy(plain) {
-    const s = String(plain || '');
-    return s.length >= 8 && /[a-z]/.test(s) && /[A-Z]/.test(s) && /[0-9]/.test(s);
-}
+/** 密码校验/哈希/策略统一由中央认证核心提供（此处仅转出，保持调用方兼容） */
+const dummyPasswordHash = authCore.dummyPasswordHash;
+const verifyPassword = authCore.verifyPassword;
+const hashPassword = authCore.hashPassword;
+const passwordMeetsPolicy = authCore.passwordMeetsPolicy;
 
 function passwordPolicyMessage() {
-    return '密码须至少 8 位，且同时包含大写字母、小写字母和数字。';
+    return '密码须 8～72 位，且同时包含大写字母、小写字母、数字和符号。';
 }
 
 function formatDateInput(value) {
@@ -62,6 +53,7 @@ module.exports = {
     verifyCsrf,
     verifyPassword,
     hashPassword,
+    dummyPasswordHash,
     passwordMeetsPolicy,
     passwordPolicyMessage,
     formatDateInput

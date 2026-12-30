@@ -13,6 +13,7 @@ const multer = require('multer');
 
 const { loadSettings } = require('./systemSettings');
 const { ensureUnifiedSession } = require('./session');
+const permissions = require('./permissions');
 const { verifyCsrf } = require('../portal/lib/helpers');
 
 const PWA_DIR = path.join(__dirname, 'public', 'pwa');
@@ -61,7 +62,7 @@ function mount(app) {
     app.post('/api/pwa-icon', (req, res) => {
         const user = ensureUnifiedSession(req);
         if (!user) return res.status(401).json({ success: false, message: '未登录' });
-        if (user.role !== 'admin') return res.status(403).json({ success: false, message: '需要管理员权限' });
+        if (!permissions.hasPermission(user, 'system.pwa.manage')) return res.status(403).json({ success: false, message: '需要 PWA 管理权限' });
 
         iconUpload(req, res, async (err) => {
             if (err) {
@@ -106,14 +107,15 @@ function pickThemeColor(raw) {
 function buildManifest(settings) {
     const branding = (settings && settings.branding) || {};
     const pwa = (settings && settings.pwa) || {};
-    const fallback = String(branding.internal_platform_name || '').trim() || '统一平台';
+    const fallback = String(branding.internal_platform_name || '').trim() || 'AREON';
     const name = String(pwa.name || '').trim() || fallback;
-    const shortName = (String(pwa.short_name || '').trim() || name).slice(0, 24);
+    const shortFallback = String(branding.platform_short_name || '').trim() || name;
+    const shortName = (String(pwa.short_name || '').trim() || shortFallback).slice(0, 24);
     return {
         id: '/dashboard.php',
         name,
         short_name: shortName,
-        description: '组织统一平台：队员档案、公开检索、现场响应调度。断网时响应终端可继续切换状态，联网后自动上传。',
+        description: 'AREON 先进应急响应与行动协同网络：队员档案、现场响应调度、实时定位与热环境监测。断网时响应终端可继续切换状态，联网后自动上传。',
         start_url: '/dashboard.php',
         scope: '/',
         display: 'standalone',

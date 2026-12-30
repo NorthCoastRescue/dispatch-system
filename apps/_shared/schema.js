@@ -42,24 +42,24 @@ async function runSqlFile(conn, filePath, onTable) {
     }
 }
 
+/** [历史留档] 旧 org 库安装基线，统一安装不再使用；仅保留给历史脚本追溯。 */
 async function ensureOrgSchema(conn, onTable) {
     await runSqlFile(conn, path.join(__dirname, 'sql', 'org.sql'), onTable);
 }
 
+/** [历史留档] 旧 mqttgps 库安装基线，统一安装不再使用；仅保留给历史脚本追溯。 */
 async function ensureRtlsSchema(conn, onTable) {
     await runSqlFile(conn, path.join(__dirname, 'sql', 'rtls.sql'), onTable);
 }
 
+/** 统一安装基线：一个数据库初始化全部业务表（含 RTLS、库存、表单） */
+async function ensureUnifiedSchema(conn, onTable) {
+    await runSqlFile(conn, path.join(__dirname, 'sql', 'schema.sql'), onTable);
+}
+
+/** WBGT（PostgreSQL）独立基线：与 MySQL 结构完全分离 */
 async function ensureWbgtSchema(client, onTable) {
-    await client.query(`
-        CREATE TABLE IF NOT EXISTS public.wbgt_logs (
-            id SERIAL PRIMARY KEY,
-            sensor_id VARCHAR(50),
-            wbgt FLOAT, ta FLOAT, tg FLOAT, rh FLOAT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    `);
-    if (typeof onTable === 'function') await onTable('wbgt_logs');
+    await runSqlFile(client, path.join(__dirname, '..', 'wbgt', 'sql', 'schema.sql'), onTable);
 }
 
 function ident(name, fallback) {
@@ -69,6 +69,7 @@ function ident(name, fallback) {
 }
 
 module.exports = {
+    ensureUnifiedSchema,
     ensureOrgSchema,
     ensureRtlsSchema,
     ensureWbgtSchema,

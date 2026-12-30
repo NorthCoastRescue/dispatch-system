@@ -4,6 +4,7 @@
  */
 
 const DEFAULT_WITHIN_MINUTES = 30;
+const permissions = require('../../_shared/permissions');
 
 function normalizeTitle(title) {
     return String(title || '')
@@ -20,15 +21,28 @@ async function findDuplicateEvents(db, title, options = {}) {
     const withinMinutes = Number(options.withinMinutes) || DEFAULT_WITHIN_MINUTES;
     const norm = normalizeTitle(title);
     if (!norm || !db) return [];
+    let scopeSql = '';
+    let scopeParams = [];
+    if (options.scope) {
+        const scoped = permissions.scopeCondition(options.scope, {
+            branch: 'branch_id', site: 'site_id', agency: 'agency_id'
+        });
+        scopeSql = ' AND ' + scoped.sql;
+        scopeParams = scoped.params;
+    } else if (options.branchId) {
+        scopeSql = ' AND branch_id=?';
+        scopeParams = [Number(options.branchId) || 0];
+    }
 
     const [rows] = await db.query(
         `SELECT id, title, description, created_at, priority, status
          FROM events
          WHERE status = '未完成'
            AND created_at >= (NOW() - INTERVAL ? MINUTE)
+           ${scopeSql}
          ORDER BY created_at DESC
          LIMIT 50`,
-        [withinMinutes]
+        [withinMinutes, ...scopeParams]
     );
 
     return (rows || []).filter((row) => normalizeTitle(row.title) === norm);

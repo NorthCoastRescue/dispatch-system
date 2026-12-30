@@ -1,139 +1,105 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme-default="light">
+<%
+const pageTitles = {
+    '/dashboard.php': '工作台',
+    '/login.php': '登录',
+    '/login_2fa.php': '登录验证',
+    '/admin_edit.php': '人员与证件',
+    '/system_settings.php': '系统设置',
+    '/permissions.php': '权限管理',
+    '/login_logs.php': '操作日志',
+    '/search.php': '成员检索',
+    '/profile.php': '人员档案',
+    '/edit_profile.php': '我的资料',
+    '/form_pass.php': '修改密码',
+    '/account_init.php': '账号初始化',
+    '/id_card.php': '电子证件'
+};
+const page = typeof currentPath === 'string' ? currentPath : '';
+const title = pageTitles[page];
+const signedIn = typeof user !== 'undefined' && user;
+const platformTitle = branding.internal_platform_name;
+const brand = branding.platform_short_name || platformTitle;
+const descriptor = platformTitle.startsWith(brand + ' ') ? platformTitle.slice(brand.length + 1) : platformTitle;
+const workbarMark = 'AREON';
+%>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="<%= (pwa && /^#[0-9a-fA-F]{6}$/.test(String(pwa.theme_color || ''))) ? pwa.theme_color : '#0056b3' %>">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="<%= (pwa && /^#[0-9a-fA-F]{6}$/.test(String(pwa.theme_color || ''))) ? pwa.theme_color : '#26384e' %>">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="<%= branding.internal_platform_name %>">
+    <meta name="apple-mobile-web-app-title" content="<%= platformTitle %>">
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
     <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
-    <title><%= branding.internal_platform_name %></title>
-    <script>
-    (function () {
-        var k = 'rms_theme';
-        var d = document.documentElement.getAttribute('data-theme-default') || 'light';
-        try {
-            var t = localStorage.getItem(k);
-            document.documentElement.setAttribute('data-theme', (t === 'light' || t === 'dark') ? t : d);
-        } catch (e) {
-            document.documentElement.setAttribute('data-theme', d);
-        }
-        document.documentElement.classList.add('platform-themed');
-    })();
-    </script>
-    <link rel="stylesheet" href="/assets/css/style.css?v=20260829a">
-    <link rel="stylesheet" href="/platform/theme.css?v=20260814a">
-    <script src="/platform/platform.js?v=20260814s"></script>
-    <script src="/platform/theme.js?v=20260814a" defer></script>
+    <title><%= title ? title + ' ' + platformTitle : platformTitle %></title>
+    <link rel="stylesheet" href="/assets/css/style.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/assets/css/portal.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
     <script src="/platform/pwa/register.js?v=20260926a" defer></script>
-    <style>
-        .user-menu { position: relative; list-style: none; cursor: pointer; }
-        .dropdown {
-            opacity: 0;
-            visibility: hidden;
-            position: absolute;
-            top: 100%;
-            right: 0;
-            background: var(--pt-panel, #fff);
-            border: 2px solid var(--pt-header-2, #004494);
-            border-radius: 0;
-            box-shadow: none;
-            padding: 4px 0;
-            margin-top: 0;
-            z-index: 1000;
-            min-width: 140px;
-        }
-        .user-menu:hover .dropdown { opacity: 1; visibility: visible; }
-        .dropdown.show { opacity: 1; visibility: visible; }
-        .dropdown li { list-style: none; }
-        .dropdown li a { display: block; padding: 8px 15px; color: var(--pt-text, #333); text-decoration: none; font-size: 14px; }
-        .dropdown li a:hover { background: var(--pt-hover, #f4f4f4); }
-        .dropdown li .logout-menu-btn {
-            display: block; width: 100%; text-align: left; padding: 8px 15px;
-            border: 0; background: none; color: var(--pt-text, #333); font-size: 14px;
-            cursor: pointer; font-family: inherit;
-        }
-        .dropdown li .logout-menu-btn:hover { background: var(--pt-hover, #f4f4f4); }
-        .user-name { user-select: none; }
-        .nav-links {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            list-style: none;
-            margin: 0;
-            padding: 0;
-        }
-        .hnav-left { display: flex; align-items: center; gap: 20px; min-width: 0; flex-wrap: wrap; }
-        .hnav-status { display: flex; align-items: center; gap: 18px; font-size: 13px; color: var(--pt-toolbar-text, #fff); white-space: nowrap; }
-        .hnav-status .clk { font-family: Consolas, "Courier New", monospace; font-size: 15px; font-weight: bold; color: var(--pt-toolbar-text, #fff); letter-spacing: 1px; }
-        .hnav-user { display: flex; align-items: center; gap: 18px; font-size: 13px; color: var(--pt-toolbar-text, #fff); white-space: nowrap; }
-        .hnav-user .uname { color: var(--pt-toolbar-text, #fff); }
-        .hnav-user a, .hnav-user .link-btn { color: var(--pt-toolbar-text, #fff); text-decoration: none; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-        .hnav-user a:hover, .hnav-user .link-btn:hover { text-decoration: underline; }
-        .site-header .rms-theme-toggle { border: 0; background: none; border-radius: 0; padding: 0; min-height: 0; gap: 0; font: inherit; font-size: 13px; font-weight: normal; letter-spacing: 0; color: var(--pt-toolbar-text, #fff); }
-        .site-header .rms-theme-toggle:hover { filter: none; text-decoration: underline; }
-        .site-header .rms-theme-toggle-ico { display: none; }
-        @media (max-width: 900px) {
-            .nav-container { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 0; padding: 8px 12px; }
-            .hnav-left { flex: 1 1 100%; gap: 2px 0; }
-            .logo { flex: 1 1 100%; font-size: 18px; }
-            .hnav-status { flex: 1 1 100%; gap: 14px; font-size: 12px; }
-            .hnav-status .clk { font-size: 13px; letter-spacing: 0; }
-            .nav-links { flex: 1 1 100%; width: auto; justify-content: flex-start; gap: 16px; }
-            .hnav-user { gap: 16px; font-size: 12px; }
-            .nav-links a { background: none; border-radius: 0; padding: 0; text-align: left; font-size: 12px; }
-        }
-        @media (max-width: 400px) {
-            .hnav-status { gap: 10px; font-size: 11px; }
-            .hnav-status .clk { font-size: 12px; }
-        }
-    </style>
+    <script src="/assets/portal-nav.js?v=c1207234428" defer></script>
 </head>
-<body>
-    <header class="site-header">
-        <nav class="nav-container">
-            <div class="hnav-left">
-                <a href="dashboard.php" class="logo"><%= branding.internal_platform_name %></a>
-                <% if (typeof showClock !== 'undefined' && showClock) { %>
-                    <span class="hnav-status">
-                        <span id="wx">天气：定位中…</span>
-                        <span class="clk" id="clk">--:--:--</span>
-                        <span id="dt">----/--/--</span>
-                    </span>
+<body class="work-app portal-app">
+    <header class="workbar portal-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a href="<%= signedIn ? '/dashboard.php' : '/login.php' %>" class="workbar-mark">
+                    <% if (branding.logo_url) { %><img src="<%= branding.logo_url %>" alt=""><% } %>
+                    <%= workbarMark %>
+                </a>
+                <% if (descriptor !== brand) { %><span class="workbar-section"><%= descriptor %></span><% } %>
+            </div>
+            <div class="workbar-end">
+                <% if (signedIn) { %>
+                    <% if (typeof pageBackHref !== 'undefined' && pageBackHref) { %>
+                        <a class="workbar-link" href="<%= pageBackHref %>" data-pn-back data-pn-fallback="<%= pageBackHref %>"<% if (typeof pageBackFrom !== 'undefined' && pageBackFrom) { %> data-pn-from="<%= pageBackFrom %>"<% } %> title="<%= pageBackTitle || '返回来处' %>">‹ 返回</a>
+                    <% } %>
+                    <% if (page !== '/dashboard.php') { %>
+                        <a class="workbar-link" href="/dashboard.php">工作台</a>
+                    <% } %>
+                    <span data-feed-bell></span>
+                    <div class="portal-account" id="userMenu">
+                        <button type="button" id="userMenuBtn" aria-expanded="false" aria-controls="dropdownMenu">
+                            <span class="portal-account-avatar" aria-hidden="true"><%= String(user.username || '账').slice(0, 1).toUpperCase() %></span>
+                            <span class="portal-account-name"><%= user.username || '账户' %></span>
+                            <span class="portal-account-caret" aria-hidden="true">▼</span>
+                        </button>
+                        <div class="portal-account-menu" id="dropdownMenu" hidden>
+                            <div class="portal-account-head">已登录为<strong><%= user.username || '账户' %></strong></div>
+                            <a href="/edit_profile.php">我的资料</a>
+                            <a href="/form_pass.php">修改密码</a>
+                            <a href="/notify_preferences.php">通知设置</a>
+                            <% if (typeof canViewNotifyAdmin !== 'undefined' && canViewNotifyAdmin) { %>
+                                <a href="/notify_admin.php">通知管理</a>
+                            <% } %>
+                            <div data-rms-theme-slot></div>
+                            <hr>
+                            <form method="POST" action="/logout.php">
+                                <button type="submit">退出登录</button>
+                            </form>
+                            <form method="POST" action="/logout-all.php">
+                                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                                <button type="submit">退出所有设备</button>
+                            </form>
+                        </div>
+                    </div>
+                <% } else { %>
+                    <% if (branding.public_site_url && branding.public_site_label) { %>
+                        <a class="workbar-link" href="<%= branding.public_site_url %>" target="_blank" rel="noopener noreferrer"><%= branding.public_site_label %></a>
+                    <% } %>
+                    <span data-rms-theme-slot></span>
                 <% } %>
             </div>
-            <ul class="nav-links">
-                <li class="rms-theme-toggle-wrap" data-rms-theme-slot></li>
-                <% if (typeof user !== 'undefined' && user) { %>
-                    <li class="hnav-user">
-                        <span class="uname"><%= user.username || '队员' %><% if (user.role === 'admin') { %>（管理员）<% } %></span>
-                        <a href="/form_pass.php">修改密码</a>
-                        <form method="POST" action="/logout.php" style="margin:0;">
-                            <button type="submit" class="link-btn">退出</button>
-                        </form>
-                    </li>
-                <% } else { %>
-                    <li><a href="<%= branding.public_site_url %>" target="_blank" rel="noopener noreferrer"><%= branding.public_site_label %></a></li>
-                <% } %>
-            </ul>
-        </nav>
+        </div>
     </header>
-    <script>
-        function toggleDropdown(event) {
-            event.stopPropagation();
-            var menu = document.getElementById("dropdownMenu");
-            if (menu) menu.classList.toggle("show");
-        }
-        function closeDropdowns() {
-            var menu = document.getElementById("dropdownMenu");
-            if (menu) menu.classList.remove('show');
-        }
-        window.addEventListener('click', closeDropdowns);
-        window.addEventListener('touchstart', function(event) {
-            var menu = document.getElementById("userMenu");
-            if (menu && !menu.contains(event.target)) closeDropdowns();
-        });
-    </script>

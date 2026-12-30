@@ -333,17 +333,17 @@ async function sendTextToAll(content, dir = __dirname, options = {}) {
 function notifySafe(content, dir, options) {
     return sendTextToAll(content, dir, options).catch((err) => {
         console.error('[企业微信]', err.message);
-        return { ok: false, error: err.message };
+        return { ok: false, error: '企业微信通知发送失败' };
     });
 }
 
-/** users.id → volunteers.phone（经 volunteer_id） */
+/** users.id → members.phone（经 member_id） */
 async function lookupPhoneByUserId(db, userId) {
     if (!userId || !db) return '';
     const [rows] = await db.query(
         `SELECT v.phone AS phone
          FROM users u
-         LEFT JOIN volunteers v ON v.id = u.volunteer_id
+         LEFT JOIN members v ON v.id = u.member_id
          WHERE u.id = ?
          LIMIT 1`,
         [userId]
@@ -363,7 +363,7 @@ async function lookupPhonesByUserIds(db, userIds) {
                 IFNULL(NULLIF(TRIM(v.name), ''), u.username) AS display_name,
                 IFNULL(v.agency, '') AS agency
          FROM users u
-         LEFT JOIN volunteers v ON v.id = u.volunteer_id
+         LEFT JOIN members v ON v.id = u.member_id
          WHERE u.id IN (${placeholders})`,
         ids
     );
@@ -449,7 +449,7 @@ function parseEventLocationDetails(description) {
 
 function formatAssignMessage(username, title, contact, details) {
     return [
-        '新的指派：',
+        '新的派发：',
         `人员：${username}`,
         `事件地点：${title}`,
         `联系方式：${contact}`,
@@ -459,7 +459,7 @@ function formatAssignMessage(username, title, contact, details) {
 
 function formatUnassignMessage(username, title, contact, details) {
     return [
-        '取消指派：',
+        '取消派发：',
         `人员：${username}`,
         `事件地点：${title}`,
         `联系方式：${contact}`,

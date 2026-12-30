@@ -8,9 +8,33 @@ let myPendingEventId = null;
 let latestDispatchMessage = null;
 let offlineFlushTimer = null;
 const TM_MSG_DISMISS_KEY_PREFIX = 'rms_tm_msg_dismiss_v1_';
-/** 本机缓存的账号与状态缓存*/
 const TM_USER_CACHE_KEY = 'rms_terminal_user_v1';
 const TM_STATUS_CACHE_KEY_PREFIX = 'rms_terminal_status_v1_';
+const NO_EVENT_TEXT = '未绑定';
+const STATUS_VIEW = {
+    1: { text: '待命', cls: 'is-standby' },
+    2: { text: '不可用', cls: 'is-off' },
+    3: { text: '响应中', cls: 'is-busy' },
+    4: { text: '到达现场', cls: 'is-scene' },
+    5: { text: '紧急报警', cls: 'is-emergency' },
+    6: { text: '离线', cls: 'is-offline' }
+};
+
+function paintStatus(statusNum, suffix) {
+    const badge = document.getElementById('my-status-badge');
+    const view = STATUS_VIEW[statusNum] || STATUS_VIEW[6];
+    if (badge) {
+        badge.textContent = view.text + (suffix || '');
+        badge.className = 'rt-state ' + view.cls;
+    }
+    ['btn-status-1', 'btn-status-2', 'btn-status-3', 'btn-status-4'].forEach((id, i) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const on = statusNum === i + 1;
+        btn.classList.toggle('is-current', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
 
 function readLocalJson(key) {
     try {
@@ -36,7 +60,7 @@ function cacheCurrentUser(user) {
         id: user.id,
         username: user.username,
         role: user.role,
-        volunteer_id: user.volunteer_id,
+        member_id: user.member_id,
         cached_at: Date.now()
     });
 }
@@ -52,10 +76,17 @@ function statusCacheKey() {
 
 function cacheStatusSnapshot(myData) {
     if (!currentUser || !myData) return;
+    const prev = loadStatusSnapshot() || {};
+    const eventId = myData.current_event_id != null ? Number(myData.current_event_id) : null;
+    const liveDetail = eventId ? findEventById(eventId) : null;
+    const sameEvent = eventId != null && prev.current_event_id != null && Number(prev.current_event_id) === eventId;
     writeLocalJson(statusCacheKey(), {
         status: myData.status,
         current_event_id: myData.current_event_id != null ? myData.current_event_id : null,
         event_title: myData.event_title || null,
+        current_event_detail: liveDetail
+            ? normalizeEventDetail(liveDetail)
+            : (sameEvent ? (prev.current_event_detail || null) : null),
         pending_event_id: myData.pending_event_id != null ? myData.pending_event_id : null,
         pending_event_title: myData.pending_event_title || null,
         pending_contact: myData.pending_contact || null,
@@ -68,14 +99,17 @@ function loadStatusSnapshot() {
     return readLocalJson(statusCacheKey());
 }
 
-/** 离线切换后，把状态写回本机快照，保证刷新/重开后仍能显示 */
 function persistOptimisticStatus(statusNum, eventId, eventTitle) {
     const snap = loadStatusSnapshot() || {};
     snap.status = statusNum;
     if (statusNum === 1 || statusNum === 2 || statusNum === 6) {
         snap.current_event_id = null;
         snap.event_title = null;
+        snap.current_event_detail = null;
     } else if (eventId != null) {
+        if (snap.current_event_id == null || Number(snap.current_event_id) !== Number(eventId)) {
+            snap.current_event_detail = null;
+        }
         snap.current_event_id = eventId;
         if (eventTitle) snap.event_title = eventTitle;
     } else if (statusNum === 3 || statusNum === 4) {
@@ -131,7 +165,6 @@ function flushOfflineQueue() {
 }
 
 function applyOptimisticStatus(statusNum, eventId, eventTitle) {
-    const statusBadge = document.getElementById('my-status-badge');
     const n = parseInt(statusNum, 10);
     isEmergencyActive = (n === 5);
 
@@ -141,19 +174,7 @@ function applyOptimisticStatus(statusNum, eventId, eventTitle) {
         myCurrentEventId = eventId;
     }
 
-    const statusMap = {
-        1: { text: '待命', class: 'tm-lcd-status is-standby' },
-        2: { text: '不可用', class: 'tm-lcd-status is-off' },
-        3: { text: '响应中', class: 'tm-lcd-status is-busy' },
-        4: { text: '到达现场', class: 'tm-lcd-status is-scene' },
-        5: { text: '紧急报警', class: 'tm-lcd-status is-emergency' },
-        6: { text: '离线', class: 'tm-lcd-status is-offline' }
-    };
-    const currentSt = statusMap[n] || statusMap[6];
-    if (statusBadge) {
-        statusBadge.innerText = currentSt.text + (linkIsOnline() ? '' : '·待回传');
-        statusBadge.className = currentSt.class;
-    }
+    paintStatus(n, linkIsOnline() ? '' : '，待回传');
 
     if (n === 1 || n === 2 || n === 6) {
         syncCurrentEventCard(null);
@@ -167,43 +188,89 @@ function applyOptimisticStatus(statusNum, eventId, eventTitle) {
     updateStatusButtonsLock();
 }
 
-/** 离线打开页面时，用本机快照先把状态与当前事件显示出来 */
 function renderCachedStatus() {
     const snap = loadStatusSnapshot();
     if (!snap || snap.status == null) return;
     renderMyStatus(snap);
 }
 
-/** 同步「当前响应事件」区与停止响应按钮（无事件时灰显禁用） */
 function syncCurrentEventCard(eventId, eventTitle) {
     const card = document.getElementById('current-event-card');
     const titleEl = document.getElementById('current-event-title');
     const stopBtn = document.getElementById('btn-stop-responding');
+    const detailBtn = document.getElementById('btn-event-detail');
     if (!card || !titleEl || !stopBtn) return;
 
     const hasEvent = eventId != null && Number(eventId) > 0;
     myCurrentEventId = hasEvent ? Number(eventId) : null;
     card.classList.remove('hidden');
+    const formsBtn = document.getElementById('btn-open-forms');
+    if (formsBtn) {
+        formsBtn.classList.toggle('hidden', !hasEvent);
+        if (hasEvent) formsBtn.setAttribute('href', '/forms/?eventId=' + Number(eventId));
+    }
 
     if (hasEvent) {
         if (eventTitle) titleEl.innerText = eventTitle;
-        else if (!titleEl.innerText || titleEl.innerText === '暂无' || titleEl.innerText === '--') {
+        else if (!titleEl.innerText || titleEl.innerText === NO_EVENT_TEXT || titleEl.innerText === '--') {
             titleEl.innerText = '事件 #' + eventId;
         }
         stopBtn.disabled = false;
         stopBtn.classList.remove('is-disabled');
         card.classList.remove('is-empty');
+        setBtnEnabled(detailBtn, true);
     } else {
-        titleEl.innerText = '暂无';
+        titleEl.innerText = NO_EVENT_TEXT;
         stopBtn.disabled = true;
         stopBtn.classList.add('is-disabled');
         card.classList.add('is-empty');
+        setBtnEnabled(detailBtn, false);
     }
 }
 
-/**
- * 写入本地队列；写入失败（配额已满 / 隐私模式）返回 false，并当场提示用户
- */
+function findEventById(id) {
+    const n = Number(id);
+    if (!n) return null;
+    return allEvents.find((ev) => Number(ev.id) === n) || null;
+}
+
+function normalizeEventDetail(ev) {
+    if (!ev) return null;
+    return {
+        id: ev.id,
+        title: ev.title || '',
+        description: ev.description || '',
+        priority: ev.priority != null ? Number(ev.priority) : 3,
+        status: ev.status || '',
+        created_at: ev.created_at || null,
+        completed_at: ev.completed_at || null,
+        latitude: ev.latitude == null ? null : Number(ev.latitude),
+        longitude: ev.longitude == null ? null : Number(ev.longitude),
+        location_type: ev.location_type || '',
+        location_label: ev.location_label || ''
+    };
+}
+
+function priorityText(p) {
+    const n = Number(p) || 3;
+    if (n === 1) return '高';
+    if (n === 2) return '中';
+    return '低';
+}
+
+function openTerminalEventDetail() {
+    if (myCurrentEventId == null) {
+        showTmNotice('当前没有正在响应的事件');
+        return;
+    }
+    location.assign('/rms/terminal/event/' + encodeURIComponent(myCurrentEventId));
+}
+
+function bindEventDetail() {
+    const btn = document.getElementById('btn-event-detail');
+    if (btn) btn.addEventListener('click', openTerminalEventDetail);
+}
+
 function enqueueLocal(eventName, data, opts) {
     if (!window.RmsOfflineQueue || !currentUser) {
         showTmNotice('当前离线且无法写入本地队列，请恢复网络后重试。');
@@ -218,15 +285,12 @@ function enqueueLocal(eventName, data, opts) {
     });
     updateLinkBanner();
     if (saved < 0) {
-        showTmNotice('本机存储不可用（可能空间不足或处于隐私模式），这次操作没能保存，请联网后重试！', '保存失败');
+        showTmNotice('本机存储不可用（可能空间不足或处于隐私模式），这次操作没能保存，请联网后重试', '保存失败');
         return false;
     }
     return true;
 }
 
-/**
- * 在线直发；离线写入 localStorage 队列（不改库表）
- */
 function emitReliable(eventName, data, options) {
     const opts = options || {};
     const online = linkIsOnline();
@@ -244,7 +308,6 @@ function emitReliable(eventName, data, options) {
             var timer = setTimeout(function () {
                 if (settled) return;
                 settled = true;
-                // 发出超时：改入本地队列，避免丢失
                 var saved = enqueueLocal(eventName, data, opts);
                 if (saved && typeof opts.onQueued === 'function') opts.onQueued();
                 resolve(saved
@@ -287,13 +350,11 @@ function bindOfflineQueueUi() {
             updateLinkBanner();
         });
     }
-    // 从后台切回前台时兜底重试
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState !== 'visible') return;
         updateLinkBanner();
         scheduleOfflineFlush();
     });
-    // 队列里还有货就定期重试，避免漏掉某次重连事件后一直不回传
     setInterval(function () {
         if (!window.RmsOfflineQueue || !currentUser) return;
         if (RmsOfflineQueue.count(queueUserId()) <= 0) return;
@@ -342,8 +403,8 @@ function showTmConfirm(message, options) {
         okBtn.textContent = opts.okText || '确定';
         cancelBtn.textContent = opts.cancelText || '取消';
         okBtn.className = opts.danger
-            ? 'tm-btn tm-btn-danger'
-            : 'tm-btn tm-btn-primary';
+            ? 'work-button danger'
+            : 'work-button primary';
 
         const finish = (ok) => {
             modal.classList.add('hidden');
@@ -364,10 +425,6 @@ function showTmConfirm(message, options) {
     });
 }
 
-/**
- * io 未加载（断网且 CDN 没缓存到）时的空实现：
- * 保持 socket 接口形态让页面逻辑不中断，linkIsOnline() 仍为 false，操作照常入队。
- */
 function createInertSocket() {
     return {
         connected: false,
@@ -378,13 +435,8 @@ function createInertSocket() {
     };
 }
 
-/** 断网且本机没有缓存账号：不跳登录页（离线跳过去也打不开），就地提示 */
 function markOfflineNoSession() {
-    const statusBadge = document.getElementById('my-status-badge');
-    if (statusBadge) {
-        statusBadge.innerText = '离线';
-        statusBadge.className = 'tm-lcd-status is-offline';
-    }
+    paintStatus(6);
     updateLinkBanner();
     showTmNotice('当前离线，且本机没有缓存的登录信息。请恢复网络后重新打开本页。', '离线');
 }
@@ -404,7 +456,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
     } catch (err) {
-        /* 断网 / 弱网：改用本机缓存的账号继续，保证状态操作仍能排队 */
     }
 
     if (!user) user = loadCachedUser();
@@ -424,18 +475,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     socket = (typeof io === 'function')
         ? io(window.Platform ? window.Platform.ioOptions() : { path: '/rms/socket.io' })
         : createInertSocket();
+    if (window.Feed && typeof window.Feed.bindSocket === 'function') window.Feed.bindSocket(socket);
     
-    // 收到警报时，写入公告栏而不弹窗
     initEmergencyListener(socket, (data) => {
         const board = document.getElementById('announcement-board');
         const list = document.getElementById('announcement-list');
-        
         board.classList.remove('hidden');
-        
-        const timeStr = new Date().toLocaleTimeString('zh-CN');
+        const timeStr = formatDateTime(new Date(), { timeOnly: true });
         const newAlert = document.createElement('div');
-        newAlert.innerHTML = `<strong>[${timeStr}]</strong> 队员 <strong>【${escapeHtml(data.username)}】</strong> 激活了紧急报警！`;
-        
+        newAlert.className = 'rt-broadcast-item';
+        newAlert.innerHTML = `<span class="rt-broadcast-time">${timeStr}</span><span><strong>${escapeHtml(data.username)}</strong> 发出了紧急求助</span>`;
         list.prepend(newAlert);
     });
 
@@ -468,13 +517,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindAddEventForm();
     bindDispatchMessageUi();
     bindAssignActions();
+    bindEventDetail();
     bindOfflineQueueUi();
     loadLatestMessageFromHistory();
 });
 
 function playMessageToneOnce() {
     if (typeof unlockAlarmAudioOnce === 'function') {
-        try { unlockAlarmAudioOnce(); } catch (_) { /* ignore */ }
+        try { unlockAlarmAudioOnce(); } catch (_) {}
     }
     if (typeof playEventToneOnce === 'function') {
         playEventToneOnce();
@@ -486,7 +536,7 @@ function playMessageToneOnce() {
         tone.loop = false;
         tone.pause();
         tone.currentTime = 0;
-    } catch (_) { /* ignore */ }
+    } catch (_) {}
     const p = tone.play();
     if (p && typeof p.catch === 'function') {
         p.catch((err) => console.log('message-tone 播放失败', err && err.message ? err.message : err));
@@ -523,7 +573,7 @@ function saveDismissedMessages(state) {
             ids: (state.ids || []).slice(-50),
             fps: (state.fps || []).slice(-50)
         }));
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
 }
 
 function messageFingerprint(p) {
@@ -567,9 +617,9 @@ function showDispatchMessageBanner(payload, opts = {}) {
     if (previewEl) previewEl.textContent = payload.preview || payload.message || '';
     if (metaEl) {
         const timeStr = payload.created_at
-            ? new Date(payload.created_at).toLocaleString('zh-CN', { hour12: false })
-            : new Date().toLocaleTimeString('zh-CN');
-        metaEl.textContent = `来自 ${payload.from || '调度员'} · ${timeStr} · 点击查看全文`;
+            ? formatDateTime(payload.created_at)
+            : formatDateTime(new Date(), { timeOnly: true });
+        metaEl.textContent = `${payload.from || '调度员'} ${timeStr}，点击查看全文`;
     }
     banner.classList.remove('hidden');
 }
@@ -596,7 +646,7 @@ function openDispatchMessageModal(payload) {
     setText('dm-kind', p.kind === 'broadcast' ? '广播' : (p.kind === 'emergency' ? '紧急' : '单呼'));
     setText('dm-from', '发件人：' + (p.from || '调度员'));
     setText('dm-time', p.created_at
-        ? new Date(p.created_at).toLocaleString('zh-CN', { hour12: false })
+        ? formatDateTime(p.created_at)
         : '');
     setText('dm-body', p.message || '');
     modal.classList.remove('hidden');
@@ -618,7 +668,7 @@ async function loadLatestMessageFromHistory() {
         };
         if (isMessageDismissed(payload)) return;
         showDispatchMessageBanner(payload, { silent: true });
-    } catch (_) { /* ignore */ }
+    } catch (_) {}
 }
 
 async function openMessageHistory() {
@@ -626,35 +676,32 @@ async function openMessageHistory() {
     const list = document.getElementById('message-history-list');
     if (!modal || !list) return;
     showMessageHistoryList();
-    list.innerHTML = '<div class="text-center text-gray-400 py-6">加载中…</div>';
+    list.innerHTML = '<div class="rt-empty">正在读取…</div>';
     modal.classList.remove('hidden');
     try {
         const res = await fetch('/api/me/messages?limit=100', { credentials: 'same-origin' });
         const data = await res.json();
         if (!data.success) {
-            list.innerHTML = `<div class="text-center text-red-500 py-6">${escapeHtml(data.message || '加载失败')}</div>`;
+            list.innerHTML = `<div class="rt-empty is-error">${escapeHtml(data.message || '读取失败，请稍后再试')}</div>`;
             return;
         }
         const rows = data.messages || [];
         if (!rows.length) {
-            list.innerHTML = '<div class="text-center text-gray-400 py-6">暂无信息记录</div>';
+            list.innerHTML = '<div class="rt-empty">还没有收到调度通知。</div>';
             return;
         }
         list.innerHTML = rows.map((m) => {
             const time = m.created_at
-                ? new Date(m.created_at).toLocaleString('zh-CN', { hour12: false })
+                ? formatDateTime(m.created_at)
                 : '';
             const kind = kindTitle(m.kind);
             const body = escapeHtml(m.message || '');
             const from = escapeHtml(m.actor_username || '—');
-            const scope = m.scope_label ? ' · ' + escapeHtml(m.scope_label) : '';
-            return `<button type="button" class="msg-hist-item w-full text-left p-3 rounded-xl border border-gray-100 hover:bg-gray-50" data-id="${m.id}">
-                <div class="flex justify-between gap-2 text-[11px] text-gray-400 mb-1">
-                    <span class="font-bold text-teal-700">${escapeHtml(kind)}</span>
-                    <span class="font-mono">${escapeHtml(time)}</span>
-                </div>
-                <div class="text-xs text-gray-500 mb-1">来自 ${from}${scope}</div>
-                <div class="text-sm text-gray-800 line-clamp-2 whitespace-pre-wrap">${body}</div>
+            const scope = m.scope_label ? '，' + escapeHtml(m.scope_label) : '';
+            return `<button type="button" class="msg-hist-item${m.kind === 'emergency' ? ' is-emergency' : ''}" data-id="${m.id}">
+                <span class="rt-hist-head"><strong>${escapeHtml(kind)}</strong><span>${escapeHtml(time)}</span></span>
+                <span class="rt-hist-from">${from}${scope}</span>
+                <span class="rt-hist-body">${body}</span>
             </button>`;
         }).join('');
         list.querySelectorAll('.msg-hist-item').forEach((btn) => {
@@ -666,7 +713,7 @@ async function openMessageHistory() {
             });
         });
     } catch (err) {
-        list.innerHTML = '<div class="text-center text-red-500 py-6">加载失败</div>';
+        list.innerHTML = '<div class="rt-empty is-error">读取失败，请检查网络后重试。</div>';
     }
 }
 
@@ -678,7 +725,7 @@ function showMessageHistoryList() {
     if (listWrap) listWrap.classList.remove('hidden');
     if (detail) detail.classList.add('hidden');
     if (back) back.classList.add('hidden');
-    if (heading) heading.textContent = '信息历史';
+    if (heading) heading.textContent = '通知记录';
 }
 
 function showMessageHistoryDetail(m) {
@@ -689,16 +736,16 @@ function showMessageHistoryDetail(m) {
     if (listWrap) listWrap.classList.add('hidden');
     if (detail) detail.classList.remove('hidden');
     if (back) back.classList.remove('hidden');
-    if (heading) heading.textContent = '详细信息';
+    if (heading) heading.textContent = '通知详情';
     const setText = (id, text) => {
         const el = document.getElementById(id);
         if (el) el.textContent = text == null ? '' : String(text);
     };
     setText('mhd-kind', m.kind === 'broadcast' ? '广播' : (m.kind === 'emergency' ? '紧急' : '单呼'));
     setText('mhd-from', '发件人：' + (m.actor_username || m.from || '调度员')
-        + (m.scope_label ? ' · ' + m.scope_label : ''));
+        + (m.scope_label ? ' ' + m.scope_label : ''));
     setText('mhd-time', m.created_at
-        ? new Date(m.created_at).toLocaleString('zh-CN', { hour12: false })
+        ? formatDateTime(m.created_at)
         : '');
     setText('mhd-body', m.message || '');
 }
@@ -766,9 +813,10 @@ function renderPendingAssign(myData) {
     if (titleEl) titleEl.textContent = title;
     if (metaEl) {
         const lines = [];
-        if (myData.pending_contact) lines.push('联系方式：' + myData.pending_contact);
-        if (myData.pending_details) lines.push('详细情况：' + myData.pending_details);
-        metaEl.textContent = lines.join('\n') || '请确认是否接受该调度指派。接受后将进入「响应中」。';
+        const contact = myData.pending_contact ? String(myData.pending_contact).trim() : '';
+        if (contact) lines.push('<span class="rt-assign-k">联系方式</span>' + telLinkHtml(contact, 'rt-phone'));
+        if (myData.pending_details) lines.push('<span class="rt-assign-k">详细情况</span>' + escapeHtml(String(myData.pending_details)));
+        metaEl.innerHTML = lines.map((l) => '<div>' + l + '</div>').join('') || '接受后状态会切到“响应中”。';
     }
     card.classList.remove('hidden');
 }
@@ -781,9 +829,9 @@ function bindAssignActions() {
             if (!currentUser) return;
             const result = await emitReliable('accept_assign', { userId: currentUser.id }, {
                 withAck: true,
-                label: '接受指派',
+                label: '接受派发',
                 onQueued: function () {
-                    showTmNotice('网络不稳，接受指派已加入本地队列，恢复后自动回传。', '已入队');
+                    showTmNotice('网络不稳，接受派发已加入本地队列，恢复后自动回传。', '已入队');
                 }
             });
             if (result && result.resp && !result.resp.success) {
@@ -794,17 +842,17 @@ function bindAssignActions() {
     if (btnReject) {
         btnReject.addEventListener('click', async () => {
             if (!currentUser) return;
-            const ok = await showTmConfirm('确定拒绝该调度指派吗？', {
-                title: '拒绝指派',
+            const ok = await showTmConfirm('确定拒绝该调度派发吗？', {
+                title: '拒绝派发',
                 okText: '拒绝',
                 danger: true
             });
             if (!ok) return;
             const result = await emitReliable('reject_assign', { userId: currentUser.id }, {
                 withAck: true,
-                label: '拒绝指派',
+                label: '拒绝派发',
                 onQueued: function () {
-                    showTmNotice('网络不稳，拒绝指派已加入本地队列，恢复后自动回传。', '已入队');
+                    showTmNotice('网络不稳，拒绝派发已加入本地队列，恢复后自动回传。', '已入队');
                 }
             });
             if (result && result.resp && !result.resp.success) {
@@ -822,7 +870,6 @@ function setBtnEnabled(btn, enabled) {
     btn.classList.toggle('is-disabled', !enabled);
 }
 
-/** 紧急：锁全部上方四键；响应中/到达现场：仅允许响应中、到达现场、紧急，待命/不可用/离线禁用 */
 function updateStatusButtonsLock() {
     const inMission = !!myCurrentEventId;
 
@@ -868,7 +915,6 @@ function bindStatusButtons() {
     });
     document.getElementById('btn-status-3').addEventListener('click', () => {
         if (isEmergencyActive) return;
-        // 已绑定事件：只切回「响应中」，不再弹出选事件
         if (myCurrentEventId) {
             changeStatus(3, myCurrentEventId);
             return;
@@ -884,13 +930,12 @@ function bindStatusButtons() {
         if (!myCurrentEventId) return;
         const stopBtn = document.getElementById('btn-stop-responding');
         if (stopBtn && stopBtn.disabled) return;
-        const ok = await showTmConfirm('确定停止响应当前事件？停止后将失去事件指派。', {
+        const ok = await showTmConfirm('确定停止响应当前事件？停止后将失去当前派发。', {
             title: '停止响应',
             okText: '停止响应',
             danger: true
         });
         if (!ok) return;
-        // 无论在线/离线都先清掉「当前响应事件」，避免必须刷新
         applyOptimisticStatus(1, null);
         emitReliable('stop_responding', { userId: currentUser.id }, {
             label: '停止响应',
@@ -913,14 +958,11 @@ function changeStatus(statusNum, eventId = null) {
     if (!linkIsOnline()) applyOptimisticStatus(statusNum, eventId);
 }
 
-/** @deprecated 使用 updateStatusButtonsLock */
 function updateTopStatusButtonsLock() {
     updateStatusButtonsLock();
 }
 
 function renderMyStatus(myData) {
-    const statusBadge = document.getElementById('my-status-badge');
-
     const statusNum = parseInt(myData.status, 10);
     isEmergencyActive = (statusNum === 5);
     cacheStatusSnapshot(myData);
@@ -936,42 +978,32 @@ function renderMyStatus(myData) {
     updateEmergencyButtonUI();
     updateStatusButtonsLock();
     renderPendingAssign(myData);
-
-    const statusMap = {
-        1: { text: '待命', class: 'tm-lcd-status is-standby' },
-        2: { text: '不可用', class: 'tm-lcd-status is-off' },
-        3: { text: '响应中', class: 'tm-lcd-status is-busy' },
-        4: { text: '到达现场', class: 'tm-lcd-status is-scene' },
-        5: { text: '紧急报警', class: 'tm-lcd-status is-emergency' },
-        6: { text: '离线', class: 'tm-lcd-status is-offline' }
-    };
-
-    const currentSt = statusMap[statusNum] || statusMap[6];
-    statusBadge.innerText = currentSt.text;
-    statusBadge.className = currentSt.class;
+    paintStatus(statusNum);
 }
 
 function updateEmergencyButtonUI() {
     const btn = document.getElementById('btn-status-5');
     if (!btn || isEmergencyHolding) return;
+    delete btn.dataset.left;
 
     if (isEmergencyActive) {
-        btn.className = 'tm-key tm-key-emergency is-active';
-        btn.textContent = '取消紧急';
-        btn.setAttribute('aria-label', '取消紧急');
+        btn.className = 'rt-sos is-active';
+        btn.textContent = '取消紧急求助';
+        btn.setAttribute('aria-label', '取消紧急求助');
     } else {
-        btn.className = 'tm-key tm-key-emergency long-press-active';
-        btn.textContent = '紧急按钮';
-        btn.setAttribute('aria-label', '紧急按钮');
+        btn.className = 'rt-sos long-press-active';
+        btn.textContent = '长按 3 秒发出紧急求助';
+        btn.setAttribute('aria-label', '长按 3 秒发出紧急求助');
     }
 }
 
 function renderEmergencyHoldCountdown(secondsLeft) {
     const btn = document.getElementById('btn-status-5');
     if (!btn) return;
-    btn.className = 'tm-key tm-key-emergency is-holding long-press-active';
-    btn.innerHTML = '<span class="tm-emg-hold"><span class="tm-emg-hold-label">继续按下</span><span class="tm-emg-hold-num">' + secondsLeft + '</span></span>';
-    btn.setAttribute('aria-label', '继续按下 ' + secondsLeft);
+    btn.className = 'rt-sos is-holding long-press-active';
+    btn.dataset.left = String(secondsLeft);
+    btn.innerHTML = '<span class="rt-sos-hold">继续按住<b>' + secondsLeft + '</b></span>';
+    btn.setAttribute('aria-label', '继续按住 ' + secondsLeft);
 }
 
 function bindEmergencyLongPress() {
@@ -989,7 +1021,6 @@ function bindEmergencyLongPress() {
         }
         secondsLeft = 0;
         isEmergencyHolding = false;
-        btn.classList.remove('scale-95', 'opacity-80');
     };
 
     const startPress = (e) => {
@@ -1000,7 +1031,6 @@ function bindEmergencyLongPress() {
         isEmergencyHolding = true;
         secondsLeft = 3;
         renderEmergencyHoldCountdown(secondsLeft);
-        btn.classList.add('scale-95', 'opacity-80');
 
         countdownTimer = setInterval(() => {
             secondsLeft -= 1;
@@ -1067,25 +1097,20 @@ function bindEmergencyLongPress() {
 function openSelectEventModal() {
     const listEl = document.getElementById('select-event-list');
     const modal = document.getElementById('modal-select-event');
-    // 只展示未完成的事件
     const activeEvents = allEvents.filter(ev => ev.status === '未完成');
 
     if (activeEvents.length === 0) {
-        listEl.innerHTML = '<div class="text-center text-gray-500 py-4">当前暂无未完成的事件</div>';
+        listEl.innerHTML = '<div class="rt-empty">现在没有未完成的事件。有新情况请点“上报事件”。</div>';
     } else {
         listEl.innerHTML = activeEvents.map(ev => {
-            const priorityBadge = ev.priority === 1 ? '<span class="text-xs bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded">高优先级</span>' :
-                                  (ev.priority === 2 ? '<span class="text-xs bg-amber-100 text-amber-700 font-bold px-2 py-0.5 rounded">中优先级</span>' :
-                                                       '<span class="text-xs bg-green-100 text-green-700 font-bold px-2 py-0.5 rounded">低优先级</span>');
-            return `
-                <label class="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-blue-50 transition">
-                    <input type="radio" name="selected_event" value="${ev.id}" class="mt-1 text-blue-600 focus:ring-blue-500">
-                    <div class="ml-3">
-                        <div class="font-bold text-gray-800 text-sm">${escapeHtml(ev.title)} ${priorityBadge}</div>
-                        <div class="text-xs text-gray-600 mt-1">${escapeHtml(ev.description)}</div>
-                    </div>
-                </label>
-            `;
+            const pri = Number(ev.priority) === 1 ? 1 : (Number(ev.priority) === 2 ? 2 : 3);
+            return `<label class="rt-pick">
+                <input type="radio" name="selected_event" value="${ev.id}">
+                <span class="rt-pick-body">
+                    <span class="rt-pick-title">${escapeHtml(ev.title)}<span class="rt-prio is-p${pri}">${priorityText(pri)}优先级</span></span>
+                    <span class="rt-pick-desc">${escapeHtml(ev.description)}</span>
+                </span>
+            </label>`;
         }).join('');
     }
     modal.classList.remove('hidden');
@@ -1123,6 +1148,8 @@ function bindAddEventForm() {
         const detailsEl = document.getElementById('event-details');
         const legacyDescEl = document.getElementById('event-desc');
         const priority = parseInt(document.getElementById('event-priority').value, 10);
+        const reportTypeEl = document.getElementById('event-report-type');
+        const reportType = reportTypeEl ? reportTypeEl.value.trim() : '';
 
         let contact = '';
         let details = '';
@@ -1137,11 +1164,15 @@ function bindAddEventForm() {
             showTmNotice('请填写事件地点和详细情况');
             return;
         }
+        if (reportTypeEl && !reportType) {
+            showTmNotice('请选择求助类型');
+            return;
+        }
 
         const publish = async (force) => {
             const result = await emitReliable(
                 'add_event',
-                { title, contact, details, priority, force: !!force },
+                { title, contact, details, priority, report_type: reportType, force: !!force },
                 {
                     withAck: true,
                     label: '上报事件',

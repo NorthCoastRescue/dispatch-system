@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时预览</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="device.css?v=20261222a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/branding.js?v=20261222a" defer></script>
+</head>
+<body class="work-app device-page">
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">实时预览</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/device/devices.html" data-pn-back data-pn-fallback="/device/devices.html" title="返回上一页">‹ 返回</a>
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <span data-rms-theme-slot></span>
+        </div>
+    </div>
+</header>
+
+<main class="work-page player-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title" id="player-title">实时预览</h1>
+            <p class="work-subtitle" id="player-sub">单设备实时预览；关闭或离开页面会自动停止播放会话。</p>
+        </div>
+    </header>
+    <section class="work-panel player-panel">
+        <div class="player-box"><canvas id="player-canvas" width="960" height="540"></canvas></div>
+        <div class="player-bar">
+            <span id="player-status">连接中…</span>
+            <span id="player-stats" class="muted"></span>
+            <button type="button" id="btn-stop" class="work-button">停止播放</button>
+        </div>
+    </section>
+</main>
+<script src="player-core.js?v=20261213a"></script>
+<script src="player.js?v=20261222c"></script>
+</body>
+</html>

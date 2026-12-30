@@ -71,11 +71,11 @@ function isRemoteAvatarUrl(value) {
 }
 
 /** 页面展示用：本地文件走 get_avatar；旧直链仍可读 */
-function publicAvatarUrl(stored) {
+function publicAvatarUrl(stored, pageToken) {
     const v = String(stored || '').trim();
     if (!v) return DEFAULT_AVATAR_DATA_URI;
     if (isRemoteAvatarUrl(v)) return v;
-    return mediaToken.avatarUrl(path.basename(v));
+    return mediaToken.avatarUrl(path.basename(v), pageToken);
 }
 
 /**

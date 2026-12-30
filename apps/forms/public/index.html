@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>表单中心</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="forms.css?v=c1207234428">
+</head>
+<body class="work-app forms-app" data-page="forms">
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">表单中心</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="fm-me" class="workbar-link"></span>
+        </div>
+    </div>
+</header>
+
+<main class="fm-main work-page">
+    <header class="work-page-header"><h1 class="work-title">表单中心</h1></header>
+    <nav class="fm-tabs" id="fm-tabs" aria-label="表单中心">
+        <button type="button" data-view="catalog" class="is-active">填写表单</button>
+        <button type="button" data-view="records">提交记录</button>
+        <button type="button" data-view="templates" id="tab-templates" hidden>模板管理</button>
+    </nav>
+
+    <section data-panel="catalog" class="fm-panel work-panel">
+        <div class="fm-bar">
+            <h2>表单目录</h2>
+            <div class="fm-bar-right">
+                <input type="search" id="catalog-q" class="work-field" aria-label="搜索表单" placeholder="搜索名称或分类">
+                <button type="button" class="work-button small" id="catalog-refresh">刷新</button>
+            </div>
+        </div>
+        <div class="fm-event-hint" id="event-hint" hidden></div>
+        <div class="fm-table-wrap work-table-wrap">
+            <table class="fm-table work-table fm-catalog">
+                <thead><tr><th scope="col">表单</th><th scope="col" class="fm-col-cat">分类</th><th scope="col" class="fm-col-act"><span class="fm-sr">操作</span></th></tr></thead>
+                <tbody id="catalog-list"><tr><td colspan="3" class="fm-empty">正在读取表单…</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section data-panel="templates" class="fm-panel work-panel" hidden>
+        <div class="fm-bar">
+            <h2>表单模板</h2>
+            <div class="fm-bar-right">
+                <input type="search" id="tpl-q" class="work-field" aria-label="搜索模板" placeholder="搜索模板">
+                <select id="tpl-status" class="work-field" aria-label="状态">
+                    <option value="">全部状态</option>
+                    <option value="draft">草稿</option>
+                    <option value="published">已发布</option>
+                    <option value="disabled">已停用</option>
+                </select>
+                <button type="button" class="work-button small primary" id="tpl-new">新建表单</button>
+            </div>
+        </div>
+        <div class="fm-table-wrap work-table-wrap">
+            <table class="fm-table work-table fm-tpl-table">
+                <thead><tr><th>名称</th><th>分类</th><th>状态</th><th>版本</th><th>更新时间</th><th class="fm-col-act"><span class="fm-sr">操作</span></th></tr></thead>
+                <tbody id="tpl-list"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section data-panel="builder" class="fm-panel fm-view" hidden>
+        <div class="fm-bar fm-view-bar">
+            <h2 id="builder-title">新建表单</h2>
+            <div class="fm-bar-right">
+                <button type="button" class="work-button" id="builder-back">返回</button>
+                <button type="button" class="work-button" id="builder-preview">预览</button>
+                <button type="button" class="work-button" id="builder-save">保存草稿</button>
+                <button type="button" class="work-button primary" id="builder-publish">发布</button>
+            </div>
+        </div>
+        <div class="fm-builder">
+            <aside class="fm-palette">
+                <div class="work-panel fm-palette-panel">
+                    <h3 class="work-panel-title">添加字段</h3>
+                    <div class="fm-palette-grid" id="palette"></div>
+                </div>
+                <div class="work-panel fm-settings-panel">
+                    <h3 class="work-panel-title">表单设置</h3>
+                    <div class="fm-settings" id="builder-settings"></div>
+                </div>
+            </aside>
+            <div class="fm-canvas work-panel">
+                <h3 class="work-panel-title">表单内容</h3>
+                <div class="fm-meta">
+                    <label>表单名称 <input id="tpl-name" maxlength="128" placeholder="如：急救处置记录"></label>
+                    <label>分类 <input id="tpl-category" maxlength="64" placeholder="如：急救 / 装备 / 检查"></label>
+                    <label class="fm-span2">说明 <textarea id="tpl-desc" rows="2" maxlength="500"></textarea></label>
+                    <label class="fm-span2">提交后提示 <input id="tpl-tip" maxlength="255" placeholder="表单已提交"></label>
+                </div>
+                <div class="fm-canvas-sub">字段</div>
+                <div class="fm-field-list" id="builder-fields"></div>
+                <div class="fm-empty" id="builder-empty">还没有字段。点左侧的字段类型，就会加到这里。</div>
+            </div>
+            <aside class="fm-config work-panel">
+                <h3 class="work-panel-title">字段属性</h3>
+                <div id="builder-config"><div class="fm-empty">在中间点选一个字段，就能在这里改它的标题、类型和选项。</div></div>
+            </aside>
+        </div>
+    </section>
+
+    <section data-panel="fill" class="fm-panel fm-view" hidden>
+        <div class="fm-bar fm-view-bar">
+            <h2 id="fill-title">填写表单</h2>
+            <div class="fm-bar-right">
+                <button type="button" class="work-button" id="fill-back">返回目录</button>
+            </div>
+        </div>
+        <div class="fm-fill-head" id="fill-head"></div>
+        <form id="fill-form" class="fm-fill-form" autocomplete="off"></form>
+        <div class="fm-fill-extra" id="fill-extra"></div>
+        <div class="fm-submit-bar">
+            <span id="fill-status" class="fm-muted"></span>
+            <button type="button" class="work-button primary" id="fill-submit">提交表单</button>
+        </div>
+    </section>
+
+    <section data-panel="records" class="fm-panel work-panel" hidden>
+        <div class="fm-bar">
+            <h2>提交记录</h2>
+            <div class="fm-bar-right">
+                <label class="fm-check"><input type="checkbox" id="rec-mine" checked>只看我的</label>
+                <input type="search" id="rec-q" class="work-field" aria-label="搜索记录" placeholder="编号、表单或事件">
+                <select id="rec-status" class="work-field" aria-label="状态">
+                    <option value="">全部状态</option>
+                    <option value="submitted">有效</option>
+                    <option value="void">已作废</option>
+                </select>
+                <button type="button" class="work-button small" id="rec-refresh">刷新</button>
+            </div>
+        </div>
+        <div class="fm-table-wrap work-table-wrap">
+            <table class="fm-table work-table fm-rec-table">
+                <thead><tr><th>编号</th><th>表单</th><th>事件</th><th>提交人</th><th>版本</th><th>状态</th><th>提交时间</th></tr></thead>
+                <tbody id="rec-list"></tbody>
+            </table>
+        </div>
+        <div class="fm-pager"><span id="rec-page"></span><button type="button" class="work-button small" id="rec-prev">上一页</button><button type="button" class="work-button small" id="rec-next">下一页</button></div>
+    </section>
+
+    <section data-panel="detail" class="fm-panel fm-view" hidden>
+        <div class="fm-bar fm-view-bar">
+            <h2 id="detail-title">记录详情</h2>
+            <div class="fm-bar-right">
+                <button type="button" class="work-button" id="detail-back">返回列表</button>
+                <button type="button" class="work-button" id="detail-print">打印</button>
+                <button type="button" class="work-button" id="detail-edit">修改</button>
+                <button type="button" class="work-button danger" id="detail-void">作废</button>
+            </div>
+        </div>
+        <div id="detail-body"><div class="fm-empty">正在读取记录…</div></div>
+    </section>
+
+    <section data-panel="edit" class="fm-panel fm-view" hidden>
+        <div class="fm-bar fm-view-bar">
+            <h2 id="edit-title">修改记录</h2>
+            <div class="fm-bar-right">
+                <button type="button" class="work-button" id="edit-back">取消</button>
+                <button type="button" class="work-button primary" id="edit-save">保存修改</button>
+            </div>
+        </div>
+        <div class="fm-fill-head" id="edit-head"></div>
+        <form id="edit-form" class="fm-fill-form"></form>
+        <div class="fm-fill-extra" id="edit-extra"></div>
+        <label class="fm-reason">修改原因 <span class="fm-muted" id="edit-reason-required"></span>
+            <textarea id="edit-reason" class="work-field" rows="2" maxlength="255" placeholder="写清楚为什么改、改了什么"></textarea>
+        </label>
+    </section>
+</main>
+
+<div class="work-modal fm-modal" id="fm-modal" hidden>
+    <div class="work-modal-box fm-modal-card" role="dialog" aria-modal="true" aria-labelledby="fm-modal-title">
+        <h3 class="work-modal-title" id="fm-modal-title">提示</h3>
+        <div class="work-modal-body fm-modal-body" id="fm-modal-body"></div>
+        <div class="work-modal-foot"><button type="button" class="work-button" id="fm-modal-close">关闭</button></div>
+    </div>
+</div>
+
+<script src="forms.js?v=20261211c" defer></script>
+</body>
+</html>

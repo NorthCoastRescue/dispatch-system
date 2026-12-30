@@ -1,5 +1,5 @@
 /**
- * 统一平台 Service Worker（单一 PWA：入口为门户 /dashboard.php）
+ * AREON Service Worker（单一 PWA：入口为门户 /dashboard.php）
  *
  * 目标：
  * - 有网时：门户内所有功能（含 RTLS / WBGT）全部照常走网络；
@@ -10,7 +10,7 @@
  * - 门户页面按需快照（network-first），登录/登出时清空，防止换账号后串号；
  * - 同源静态资源与已知 CDN 走 stale-while-revalidate。
  */
-const VERSION = 'v2-20260926';
+const VERSION = 'v3-20261206';
 const SHELL_CACHE = 'up-shell-' + VERSION;
 const RUNTIME_CACHE = 'up-runtime-' + VERSION;
 const PAGE_CACHE = 'up-pages-' + VERSION;
@@ -89,7 +89,7 @@ function isApiPath(pathname) {
 }
 
 function isRealtimePath(pathname) {
-    return pathname.indexOf('/socket.io') !== -1;
+    return pathname.includes('/socket.io') && pathname !== '/rms/socket.io/socket.io.js';
 }
 
 function isSameOriginCacheable(pathname) {
@@ -251,7 +251,7 @@ async function precacheRmsShell(shell) {
 
 async function staleWhileRevalidate(req, cacheName) {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(req);
+    const cached = await cache.match(req) || await (await caches.open(SHELL_CACHE)).match(req);
 
     const network = fetch(req)
         .then((resp) => {

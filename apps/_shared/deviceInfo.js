@@ -1,7 +1,14 @@
 'use strict';
 
-function clientIp(req, trustProxy) {
-    if (trustProxy) {
+let trustProxy = false;
+
+function configure(opts) {
+    if (opts && opts.trustProxy != null) trustProxy = !!opts.trustProxy;
+}
+
+function clientIp(req, trust) {
+    const useProxy = trust === undefined ? trustProxy : !!trust;
+    if (useProxy) {
         const xf = req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip']);
         if (xf) return String(xf).split(',')[0].trim().slice(0, 64);
     }
@@ -34,14 +41,14 @@ function parseDevice(req) {
     return {
         ip: '',
         userAgent: ua,
-        device: kind + ' · ' + os + ' · ' + browser
+        device: kind + ' ' + os + ' ' + browser
     };
 }
 
-function fromReq(req, trustProxy) {
+function fromReq(req, trust) {
     const d = parseDevice(req);
-    d.ip = clientIp(req, trustProxy);
+    d.ip = clientIp(req, trust === undefined ? trustProxy : trust);
     return d;
 }
 
-module.exports = { clientIp, parseDevice, fromReq };
+module.exports = { configure, clientIp, parseDevice, fromReq };

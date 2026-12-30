@@ -1,31 +1,22 @@
 <%- include('partials/header') %>
-<style>
-    body { background-color: var(--pt-bg, #dfe3e8); }
-    .login-wrapper { display: flex; justify-content: center; align-items: center; min-height: 70vh; padding: 20px 14px; }
-    .login-card { background: var(--pt-panel, #fff); border: 1px solid var(--pt-border-soft, #b9c1ca); border-radius: 0; box-shadow: none !important; width: 100%; max-width: 380px; padding: 0; text-align: left; }
-    .login-card h2 { margin: 0; padding: 10px 16px; background: var(--pt-header, #0056b3); color: #fff; font-size: 15px; font-weight: bold; letter-spacing: 1px; }
-    .login-body { padding: 20px 18px 22px; }
-    .login-input { width: 100%; padding: 10px 12px; margin-bottom: 14px; border: 1px solid var(--pt-border-soft, #8a8a8a); border-radius: 0; font-size: 14px; box-sizing: border-box; outline: none; background: var(--pt-input-bg, #fff); color: var(--pt-text, #1a1a1a); font-family: inherit; }
-    .login-input:focus { outline: 1px solid var(--pt-header, #0056b3); }
-    .login-btn { width: 100%; padding: 11px; background: var(--pt-header, #0056b3); color: #fff; border: 1px solid var(--pt-header, #0056b3); border-radius: 0; font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit; }
-    .login-btn:hover { filter: brightness(1.08); }
-    .error-msg { background: #fdf2f2; color: #b91c1c; border: 1px solid #e0b4b4; padding: 8px 10px; border-radius: 0; margin-bottom: 16px; font-size: 13px; }
-    @media (max-width: 400px) { .login-card { max-width: none; } }
-</style>
-<div class="login-wrapper">
-    <div class="login-card">
-        <h2><%= branding.login_title %></h2>
-        <div class="login-body">
-        <% if (error) { %><div class="error-msg"><%= error %></div><% } %>
-        <form method="POST">
-            <% if (typeof redirect !== 'undefined' && redirect) { %>
-            <input type="hidden" name="redirect" value="<%= redirect %>">
-            <% } %>
-            <input type="text" name="username" class="login-input" placeholder="请输入账号" required>
-            <input type="password" name="password" class="login-input" placeholder="请输入密码" required>
-            <button type="submit" class="login-btn">验证并登录</button>
-        </form>
+<main class="work-page account-page login-page">
+    <section class="work-panel" aria-labelledby="login-heading">
+        <h1 class="work-panel-title" id="login-heading"><%= branding.login_title %></h1>
+        <div class="account-body">
+            <% if (error) { %><p class="work-message is-error" role="alert"><%= error %></p><% } %>
+            <form method="POST" class="work-form">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <% if (typeof redirect !== 'undefined' && redirect) { %>
+                    <input type="hidden" name="redirect" value="<%= redirect %>">
+                <% } %>
+                <label for="login-username">账号</label>
+                <input id="login-username" class="work-field" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+                <label for="login-password">密码</label>
+                <input id="login-password" class="work-field" type="password" name="password" autocomplete="current-password" required>
+                <button class="work-button primary block" type="submit">登录</button>
+            </form>
         </div>
-    </div>
-</div>
+    </section>
+    <p class="account-foot">忘记密码请联系管理员重置。</p>
+</main>
 <%- include('partials/footer') %>

@@ -1,221 +1,155 @@
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme-default="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>活动现场环境监测大屏</title>
+    <title>热环境监测</title>
     <script>
     (function () {
         var k = 'rms_theme';
         var d = document.documentElement.getAttribute('data-theme-default') || 'light';
+        var m = d;
         try {
             var t = localStorage.getItem(k);
-            document.documentElement.setAttribute('data-theme', (t === 'light' || t === 'dark') ? t : d);
-        } catch (e) {
-            document.documentElement.setAttribute('data-theme', d);
-        }
+            if (t === 'light' || t === 'dark' || t === 'system') m = t;
+        } catch (e) {}
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', m === 'system' ? (sysDark ? 'dark' : 'light') : m);
+        document.documentElement.setAttribute('data-theme-mode', m);
         document.documentElement.classList.add('platform-themed');
     })();
     </script>
-    <script src="/platform/platform.js?v=20260814s"></script>
-    <link rel="stylesheet" href="/platform/topnav.css?v=20260814c">
-    <link rel="stylesheet" href="/platform/theme.css?v=20260814a">
-    <script src="/platform/topnav.js?v=20260814c" defer></script>
-    <script src="/platform/theme.js?v=20260814a" defer></script>
-    <link rel="stylesheet" href="style.css?v=20260814p">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="style.css?v=20261211c">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js" integrity="sha384-BQKzmHvQLMCAnL3UtDBA1Al5tFjsCz1wrMlIUA1wkzo14DYkRWjywW+p9pCj0cwd" crossorigin="anonymous"></script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <meta name="theme-color" content="#2d3c4c">
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
 </head>
-<body>
-    <div class="dashboard-container">
-        <header class="header">
-            <div class="title-group">
-                <h1>WBGT 湿球黑球温度 — 赛场环境数据平台</h1>
-            </div>
-            <div class="header-right">
-                <!-- 联动多平台统一导航键组 -->
-                <div class="nav-links">
-                    <div data-rms-theme-slot class="rms-theme-toggle-wrap"></div>
-                    <div id="platform-topnav" data-ptn="modules"></div>
-                    <span class="module-links">
-                        <a href="/wbgt/" class="nav-btn btn-wbgt active">WBGT 热环境</a>
-                        <a href="/rtls/" class="nav-btn btn-realtime">实时大屏</a>
-                        <a href="/rtls/admin.html" class="nav-btn btn-admin">设备管理</a>
-                    </span>
-                    <button id="btn-manual-refresh" class="nav-btn btn-refresh">立即刷新
-                </button>
-                    <select class="module-switch" aria-label="切换模块" onchange="if(this.value)location.href=this.value;">
-                        <option value="/wbgt/" selected>WBGT 热环境</option>
-                        <option value="/rtls/">实时大屏</option>
-                        <option value="/rtls/admin.html">设备管理</option>
-                    </select>
-                </div>
-                <span id="system-status-badge" class="status-badge">● 系统运行正常</span>
-                <span id="clock" class="clock">00:00:00</span>
-            </div>
-        </header>
-
-        <main class="grid-layout">
-            <section class="panel-column left-panel">
-                <div class="card">
-                    <div class="card-title">WBGT 实时指数</div>
-                    <div class="realtime-display-wrapper">
-                        <div class="digital-num-box">
-                            <span id="realtime-wbgt-value">--.-</span><span class="digital-unit">°C</span>
-                        </div>
-                        <div class="risk-badge-container">
-                            <div id="riskText" class="risk-main-badge">加载中...</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="panel-column center-panel">
-                <div class="card">
-                    <div class="card-title">赛道环境信息</div>
-                    <div class="param-grid">
-                        <!-- 1. 环境温度 Ta -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">环境温度 Ta</div>
-                                <div class="param-value"><span id="val-ta">--.-</span><span class="unit">°C</span></div>
-                                <div class="param-desc">决定了干热交换的效率</div>
-                            </div>
-                        </div>
-                        <!-- 2. 相对湿度 RH -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">相对湿度 RH</div>
-                                <div class="param-value"><span id="val-rh">--.-</span><span class="unit">%</span></div>
-                                <div class="param-desc">空气中水汽的饱和程度</div>
-                            </div>
-                        </div>
-                        <!-- 3. 黑球温度 Tg -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">黑球温度 Tg</div>
-                                <div class="param-value"><span id="val-tg">--.-</span><span class="unit">°C</span></div>
-                                <div class="param-desc">辐射感应温度</div>
-                            </div>
-                        </div>
-                        <!-- 4. 水汽压 e -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">水汽压 e</div>
-                                <div class="param-value"><span id="val-e">--.-</span><span class="unit">hPa</span></div>
-                                <div class="param-desc">运动员通过汗液蒸发进行体温调节的效率</div>
-                            </div>
-                        </div>
-                        <!-- 5. 自然湿球 Tnw -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">自然湿球 Tnw</div>
-                                <div class="param-value"><span id="val-tnw">--.-</span><span class="unit">°C</span></div>
-                                <div class="param-desc">蒸发散热核指标</div>
-                            </div>
-                        </div>
-                        <!-- 6. 水汽压差 VPD -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">水汽压差 VPD</div>
-                                <div class="param-value"><span id="val-vpd">--.-</span><span class="unit">kPa</span></div>
-                                <div class="param-desc">排汗蒸发驱动力</div>
-                            </div>
-                        </div>
-                        <!-- 7. 皮肤湿润度 SW -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">皮肤湿润度 SW</div>
-                                <div class="param-value"><span id="val-skin">--.-</span><span class="unit">%</span></div>
-                                <div class="param-desc">环境代偿负荷率</div>
-                            </div>
-                        </div>
-                        <!-- 8. 风速 WS (已移至最末尾，接口纯空置预留) -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">风速 WS</div>
-                                <div class="param-value"><span id="val-ws">--.-</span><span class="unit">m/s</span></div>
-                                <div class="param-desc">硬件扩容接口预留</div>
-                            </div>
-                        </div>
-                        <!-- 9. 太阳辐射 SR (已移至最末尾，接口纯空置预留) -->
-                        <div class="param-sub-card">
-                            <div class="param-info">
-                                <div class="param-label">太阳辐射 SR</div>
-                                <div class="param-value"><span id="val-sr">--.-</span><span class="unit">W/m²</span></div>
-                                <div class="param-desc">硬件扩容接口预留</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="panel-column right-panel">
-                <div class="card">
-                    <div class="card-title">环境数据趋势（温度 / 湿度 / WBGT）</div>
-                    <div class="chart-wrapper" id="barChart"></div>
-                </div>
-            </section>
-        </main>
-
-        <footer class="footer-panel">
-            <div class="card advice-card">
-                <div class="card-title">热强度风险等级与赛事建议</div>
-                <div class="advice-list" id="adviceList">
-                    <div class="advice-item extreme" id="advice-extreme">
-                        <div class="advice-title">● 极端风险 — WBGT ≥ 30°C</div>
-                        <div class="advice-desc">考虑赛事熔断。建议立即中止/取消室外竞赛。热射病风险极高，重点巡视赛道末端及高危群体。</div>
-                    </div>
-                    <div class="advice-item very-high" id="advice-very-high">
-                        <div class="advice-title">● 极高风险 — WBGT 28~30°C</div>
-                        <div class="advice-desc">建议增加补给站密度。建议运动员主动下调配速，医疗点需提前进行相关降温准备。</div>
-                    </div>
-                    <div class="advice-item high" id="advice-high">
-                        <div class="advice-title">● 高风险 — WBGT 23~28°C</div>
-                        <div class="advice-desc">建议运动员每 30 分钟补充 400-600ml 电解质饮料。加强赛道医疗巡视，观察出现步态不稳或意识模糊的选手，及时引导退出比赛。</div>
-                    </div>
-                    <div class="advice-item medium" id="advice-medium">
-                        <div class="advice-title">● 中等风险 — WBGT 18~23°C</div>
-                        <div class="advice-desc">提示性关注。环境适宜但不可忽视脱水风险。建议每 30 分钟补水 250-400ml。鼓励利用遮阳区域及补给点进行基础降温。</div>
-                    </div>
-                    <div class="advice-item low" id="advice-low">
-                        <div class="advice-title">● 低风险 — WBGT &lt; 18°C</div>
-                        <div class="advice-desc">正常开展。关注赛事节奏，维持常规补水与营养补给策略，做好基础防风/防晒即可。</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card trend-card">
-                <div class="trend-header-row">
-                    <div class="card-title-text">WBGT 热强度趋势监测</div>
-                    <div class="trend-controls">
-                        <div class="toggle-group">
-                            <label class="control-lbl"><input type="checkbox" id="chk-ta" checked> 温度</label>
-                            <label class="control-lbl"><input type="checkbox" id="chk-rh" checked> 湿度</label>
-                            <label class="control-lbl"><input type="checkbox" id="chk-tg" checked> 黑球</label>
-                            <label class="control-lbl"><input type="checkbox" id="chk-wbgt" checked> WBGT</label>
-                        </div>
-                        <select id="time-range-select" class="styled-select">
-                            <option value="30m">30 分钟</option>
-                            <option value="1h">1 小时</option>
-                            <option value="2h">2 小时</option>
-                            <option value="4h">4 小时</option>
-                            <option value="6h">6 小时</option>
-                            <option value="8h">8 小时</option>
-                            <option value="10h">10 小时</option>
-                            <option value="12h" selected>12 小时</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="chart-wrapper" id="lineChart"></div>
-            </div>
-        </footer>
-        
-        <!-- 统一页脚（可在系统设置中修改） -->
-        <div class="footer-copyright">
-            <div data-brand="footer_copyright">页脚版权行</div>
-            <div data-brand="footer_motto" style="margin-top: 2px; font-size: 0.7rem; opacity: 0.9;">页脚标语</div>
+<body class="work-app heat-workspace">
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">热环境监测</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <time id="clock" class="heat-clock"></time>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="heat-user" class="workbar-link heat-user"></span>
         </div>
     </div>
-    <script src="/platform/branding.js?v=20260813a"></script>
-    <script src="app.js?v=20260814p"></script>
+</header>
+
+<main class="work-page heat-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">热环境监测</h1>
+            <p class="work-subtitle">湿球黑球温度（WBGT），1 号探头，每 5 分钟自动刷新。</p>
+        </div>
+        <div class="heat-status">
+            <select id="wbgt-device-select" class="work-field styled-select" aria-label="环境监测设备">
+                <option value="">原生探头 1</option>
+            </select>
+            <span id="system-status-badge" class="heat-conn" role="status">正在检查连接</span>
+            <button type="button" id="btn-manual-refresh" class="work-button">刷新</button>
+        </div>
+    </header>
+
+    <div class="heat-top">
+        <div class="heat-col">
+            <section class="work-panel heat-reading" id="heat-reading" data-level="none" aria-labelledby="heat-heading">
+                <h2 class="work-panel-title heat-head" id="heat-heading">当前读数 <span id="heat-updated" class="heat-updated"></span></h2>
+                <div class="heat-now">
+                    <p class="heat-value"><span class="heat-value-label">WBGT</span><strong id="realtime-wbgt-value">--.-</strong><span class="heat-unit">°C</span></p>
+                    <p id="riskText" class="risk-main-badge" data-level="none" role="status">无读数</p>
+                </div>
+                <p class="heat-nodata">还没有收到探头数据。确认探头已通电、已联网，数据到了会自动显示。</p>
+                <dl class="heat-facts">
+                    <div><dt>气温</dt><dd><span id="val-ta">—</span> °C</dd></div>
+                    <div><dt>相对湿度</dt><dd><span id="val-rh">—</span> %</dd></div>
+                    <div><dt>黑球温度</dt><dd><span id="val-tg">—</span> °C</dd></div>
+                </dl>
+            </section>
+            <details class="work-panel heat-details">
+                <summary>其他测量参数</summary>
+                <dl class="heat-facts is-wide">
+                    <div><dt>水汽压</dt><dd><span id="val-e">—</span> kPa</dd></div>
+                    <div><dt>自然湿球温度</dt><dd><span id="val-tnw">—</span> °C</dd></div>
+                    <div><dt>水汽压差</dt><dd><span id="val-vpd">—</span> kPa</dd></div>
+                    <div><dt>皮肤湿润度</dt><dd><span id="val-skin">—</span> %</dd></div>
+                    <div><dt>风速</dt><dd><span id="val-ws">—</span> m/s</dd></div>
+                    <div><dt>太阳辐射</dt><dd><span id="val-sr">—</span> W/m²</dd></div>
+                </dl>
+                <div class="chart-wrapper is-bar" id="barChart" aria-label="当前指标对比"></div>
+            </details>
+        </div>
+
+        <section class="work-panel heat-advice" aria-labelledby="heat-advice-title">
+            <h2 class="work-panel-title" id="heat-advice-title">防暑建议</h2>
+            <div class="advice-list" id="adviceList">
+                <div class="advice-item extreme" id="advice-extreme">
+                    <div class="advice-title"><span class="advice-name">极端风险</span><span class="advice-range" data-range="extreme">≥ 30°C</span></div>
+                    <div class="advice-desc">考虑赛事熔断，建议立即中止或取消室外竞赛。热射病风险极高，重点巡视赛道末端和高危人群。</div>
+                </div>
+                <div class="advice-item very-high" id="advice-very-high">
+                    <div class="advice-title"><span class="advice-name">极高风险</span><span class="advice-range" data-range="very-high">28–30°C</span></div>
+                    <div class="advice-desc">加密补给站，建议运动员主动降低配速，医疗点提前做好降温准备。</div>
+                </div>
+                <div class="advice-item high" id="advice-high">
+                    <div class="advice-title"><span class="advice-name">高风险</span><span class="advice-range" data-range="high">23–28°C</span></div>
+                    <div class="advice-desc">每 30 分钟补充 400–600 ml 电解质饮料。加强赛道医疗巡视，发现步态不稳、意识模糊的选手及时引导退赛。</div>
+                </div>
+                <div class="advice-item medium" id="advice-medium">
+                    <div class="advice-title"><span class="advice-name">中等风险</span><span class="advice-range" data-range="medium">18–23°C</span></div>
+                    <div class="advice-desc">环境适宜，但要防脱水。每 30 分钟补水 250–400 ml，鼓励在遮阳区和补给点降温。</div>
+                </div>
+                <div class="advice-item low" id="advice-low">
+                    <div class="advice-title"><span class="advice-name">低风险</span><span class="advice-range" data-range="low">&lt; 18°C</span></div>
+                    <div class="advice-desc">正常开展。维持常规补水和补给，做好防风、防晒。</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="work-panel heat-trend" id="heat-trend" aria-labelledby="heat-trend-title">
+        <div class="work-panel-title heat-trend-head">
+            <h2 id="heat-trend-title">趋势</h2>
+            <div class="trend-controls">
+                <div class="toggle-group" role="group" aria-label="显示的曲线">
+                    <label class="control-lbl sw-ta"><input type="checkbox" id="chk-ta" checked><i></i>气温</label>
+                    <label class="control-lbl sw-rh"><input type="checkbox" id="chk-rh" checked><i></i>湿度</label>
+                    <label class="control-lbl sw-tg"><input type="checkbox" id="chk-tg" checked><i></i>黑球</label>
+                    <label class="control-lbl sw-wbgt"><input type="checkbox" id="chk-wbgt" checked><i></i>WBGT</label>
+                </div>
+                <select id="time-range-select" class="work-field styled-select" aria-label="时间范围">
+                    <option value="30m">最近 30 分钟</option>
+                    <option value="1h">最近 1 小时</option>
+                    <option value="2h">最近 2 小时</option>
+                    <option value="4h">最近 4 小时</option>
+                    <option value="6h">最近 6 小时</option>
+                    <option value="8h">最近 8 小时</option>
+                    <option value="10h">最近 10 小时</option>
+                    <option value="12h" selected>最近 12 小时</option>
+                </select>
+            </div>
+        </div>
+        <div class="heat-chart">
+            <div class="chart-wrapper" id="lineChart" aria-label="趋势图"></div>
+            <div class="heat-chart-empty" id="heat-chart-empty">这段时间没有读数，探头上报后这里会画出曲线。</div>
+        </div>
+    </section>
+
+</main>
+<script src="/platform/branding.js?v=20261222a"></script>
+<script src="app.js?v=c1207234428"></script>
 </body>
 </html>

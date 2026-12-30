@@ -1,8 +1,8 @@
-    <footer class="site-footer">
-        <div class="footer-content">
-            <p><%= branding.footer_copyright %></p>
-            <p class="footer-sub"><%= branding.footer_motto %></p>
-        </div>
+    <% if (branding.footer_copyright || branding.footer_motto) { %>
+    <footer class="portal-footer">
+        <% if (branding.footer_copyright) { %><span><%= branding.footer_copyright %></span><% } %>
+        <% if (branding.footer_motto) { %><span><%= branding.footer_motto %></span><% } %>
     </footer>
+    <% } %>
 </body>
 </html>

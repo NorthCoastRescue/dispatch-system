@@ -6,15 +6,93 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
+/**
+ * 统一时间格式（P3-6）：
+ *   默认 YYYY-MM-DD HH:mm:ss；{ seconds:false } → YYYY-MM-DD HH:mm；{ timeOnly:true } → HH:mm:ss
+ * 全站列表、详情的日期时间一律走这里，避免 toLocaleString 的斜杠格式与浏览器差异。
+ */
+function formatDateTime(value, opts) {
+    const o = opts || {};
+    const d = value instanceof Date ? value : new Date(value);
+    if (!d || isNaN(d.getTime())) return '—';
+    const p = (n) => String(n).padStart(2, '0');
+    const date = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    const time = p(d.getHours()) + ':' + p(d.getMinutes()) + (o.seconds === false ? '' : ':' + p(d.getSeconds()));
+    if (o.dateOnly) return date;
+    if (o.timeOnly) return time;
+    return date + ' ' + time;
+}
+
+/** 从文本里提取可拨打的号码（去掉空格/横线/括号分隔符）；提取不到返回 '' */
+function extractDialableNumber(raw) {
+    const match = String(raw == null ? '' : raw).match(/\+?\d[\d\s\-()]{4,}\d/);
+    if (!match) return '';
+    const dial = match[0].replace(/[^\d+]/g, '');
+    return dial.replace(/\D/g, '').length >= 5 ? dial : '';
+}
+
+/** 号码渲染成 tel: 链接（移动端点击直接拨号）；识别不到号码时返回转义后的原文 */
+function telLinkHtml(raw, className) {
+    const text = escapeHtml(String(raw == null ? '' : raw).trim());
+    if (!text) return '';
+    const dial = extractDialableNumber(text);
+    if (!dial) return text;
+    const cls = className ? ' class="' + escapeHtml(className) + '"' : '';
+    return '<a href="tel:' + dial + '"' + cls + ' data-stop-propagation="1">' + text + '</a>';
+}
+
+// CSP 下不能使用内联事件处理器；统一在捕获阶段拦截冒泡
+document.addEventListener('click', function (e) {
+    const el = e.target && e.target.closest ? e.target.closest('[data-stop-propagation]') : null;
+    if (el) e.stopPropagation();
+}, true);
+
+/** 工具栏 / 地图栏「更多」下拉：把低频操作收进菜单，避免主工作区堆满按钮 */
+function initMoreMenus() {
+    const pairs = [
+        ['dc-more-toggle', 'dc-more-menu']
+    ];
+    const menus = [];
+    const closeAll = (except) => {
+        menus.forEach((m) => {
+            if (m.menu === except) return;
+            m.menu.hidden = true;
+            m.btn.setAttribute('aria-expanded', 'false');
+        });
+    };
+    pairs.forEach(([btnId, menuId]) => {
+        const btn = document.getElementById(btnId);
+        const menu = document.getElementById(menuId);
+        if (!btn || !menu) return;
+        menus.push({ btn, menu });
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = menu.hidden;
+            closeAll(null);
+            menu.hidden = !open;
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        menu.addEventListener('click', (e) => {
+            if (e.target.closest('.dc-more-item')) {
+                menu.hidden = true;
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+    if (!menus.length) return;
+    document.addEventListener('click', () => closeAll(null));
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAll(null);
+    });
+}
+
 function initHeader(currentUser) {
+    initMoreMenus();
     const clockEl = document.getElementById('header-clock');
     if (clockEl) {
         setInterval(() => {
             const now = new Date();
-            clockEl.innerText = now.toLocaleString('zh-CN', {
-                hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
-                hour: '2-digit', minute: '2-digit', second: '2-digit'
-            });
+            clockEl.innerText = formatDateTime(now);
         }, 1000);
     }
 
@@ -83,9 +161,9 @@ function resolveMessageToneAudio() {
     return el;
 }
 
-/** 成员终端：event_tone 只响一次（调度端不要调用） */
+/** 事件提示音只响一次：调度台用 #event-tone，队员终端用 #message-tone（同一实现，避免重复覆盖） */
 function playEventToneOnce() {
-    const tone = resolveMessageToneAudio();
+    const tone = document.getElementById('event-tone') || resolveMessageToneAudio();
     if (!tone) return;
     try {
         tone.loop = false;

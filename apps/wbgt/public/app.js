@@ -1,73 +1,70 @@
-// 1. 同步时钟
-setInterval(() => {
-    const timeStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-    document.getElementById('clock').innerText = timeStr;
-}, 1000);
+function tickClock() {
+    document.getElementById('clock').innerText = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+tickClock();
+setInterval(tickClock, 1000);
 
-// 2. 初始化 ECharts 容器
 const barChart = echarts.init(document.getElementById('barChart'));
 const lineChart = echarts.init(document.getElementById('lineChart'));
 
-let globalHistoryData = []; 
+let globalHistoryData = [];
 
-// 3. 右侧：环境温度、相对湿度、WBGT 三大核心要素对比柱形图
+const SERIES_COLORS = { ta: '#2f6db0', rh: '#3a9a9a', tg: '#7d8794', wbgt: '#d9731a' };
+
 const barOption = {
-    grid: { top: '15%', bottom: '12%', left: '10%', right: '10%' },
-    tooltip: { 
+    grid: { top: 30, bottom: 30, left: 48, right: 48 },
+    tooltip: {
         trigger: 'axis',
-        formatter: function(params) {
+        formatter: function (params) {
             let res = params[0].name + '<br/>';
             params.forEach(item => {
-                let unit = item.dataIndex === 1 ? '%' : '°C';
-                res += item.marker + item.seriesName + ': <b>' + item.value + '</b> ' + unit + '<br/>';
+                const unit = item.dataIndex === 1 ? '%' : '°C';
+                res += item.marker + item.seriesName + '：<b>' + item.value + '</b> ' + unit + '<br/>';
             });
             return res;
         }
     },
-    xAxis: { 
-        type: 'category', 
-        data: ['环境温度 (Ta)', '相对湿度 (RH)', 'WBGT 指数'], 
-        axisLabel: { color: '#475569', fontSize: 10, fontWeight: 'bold' } 
+    xAxis: {
+        type: 'category',
+        data: ['气温', '相对湿度', 'WBGT'],
+        axisLabel: { fontSize: 12 },
+        axisTick: { show: false }
     },
     yAxis: [
-        { type: 'value', name: '温度 (°C)', position: 'left', axisLabel: { color: '#64748b' }, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } } },
-        { type: 'value', name: '湿度 (%)', position: 'right', max: 100, axisLabel: { color: '#64748b' }, splitLine: { show: false } }
+        { type: 'value', name: '°C', position: 'left', splitLine: { lineStyle: { type: 'dashed' } } },
+        { type: 'value', name: '%', position: 'right', max: 100, splitLine: { show: false } }
     ],
-    series: [{ 
-        name: '环境指标',
-        type: 'bar', 
-        data: [0, 0, 0], 
+    series: [{
+        name: '当前值',
+        type: 'bar',
+        data: [0, 0, 0],
         itemStyle: {
-            color: function(params) {
-                const colorList = ['#0056b3', '#2bc4c2', '#f97316'];
-                return colorList[params.dataIndex];
+            color: function (params) {
+                return [SERIES_COLORS.ta, SERIES_COLORS.rh, SERIES_COLORS.wbgt][params.dataIndex];
             },
-            borderRadius: [4, 4, 0, 0]
-        }, 
-        barWidth: '40%',
-        label: { 
-            show: true, 
-            position: 'top', 
-            fontSize: 11, 
-            fontWeight: 'bold',
-            color: '#1e293b',
-            formatter: function(p) { return p.dataIndex === 1 ? p.value + '%' : p.value + '°C'; }
+            borderRadius: [2, 2, 0, 0]
+        },
+        barWidth: '36%',
+        label: {
+            show: true,
+            position: 'top',
+            fontSize: 12,
+            formatter: function (p) { return p.dataIndex === 1 ? p.value + '%' : p.value + '°C'; }
         }
     }]
 };
 
-// 4. 底部右侧：趋势历史演变图
 const lineOption = {
-    grid: { top: '12%', bottom: '12%', left: '6%', right: '4%' },
+    grid: { top: 24, bottom: 30, left: 44, right: 20 },
     tooltip: { trigger: 'axis' },
-    legend: { show: false }, 
-    xAxis: { type: 'time', axisLabel: { color: '#64748b', fontSize: 9 }, splitLine: { show: false } },
-    yAxis: { type: 'value', axisLabel: { color: '#64748b' }, splitLine: { lineStyle: { color: '#e2e8f0' } } },
+    legend: { show: false },
+    xAxis: { type: 'time', splitLine: { show: false } },
+    yAxis: { type: 'value', scale: true },
     series: [
-        { name: '环境温度', type: 'line', smooth: true, showSymbol: false, itemStyle: { color: '#0056b3' }, lineStyle: { width: 2 }, data: [] },
-        { name: '相对湿度', type: 'line', smooth: true, showSymbol: false, itemStyle: { color: '#2bc4c2' }, lineStyle: { width: 2 }, data: [] },
-        { name: '黑球温度', type: 'line', smooth: true, showSymbol: false, itemStyle: { color: '#805ad5' }, lineStyle: { width: 2 }, data: [] },
-        { name: 'WBGT指数', type: 'line', smooth: true, showSymbol: false, itemStyle: { color: '#f97316' }, lineStyle: { width: 3 }, data: [] }
+        { name: '气温', type: 'line', showSymbol: false, itemStyle: { color: SERIES_COLORS.ta }, lineStyle: { width: 1.5 }, data: [] },
+        { name: '相对湿度', type: 'line', showSymbol: false, itemStyle: { color: SERIES_COLORS.rh }, lineStyle: { width: 1.5 }, data: [] },
+        { name: '黑球温度', type: 'line', showSymbol: false, itemStyle: { color: SERIES_COLORS.tg }, lineStyle: { width: 1.5 }, data: [] },
+        { name: 'WBGT', type: 'line', showSymbol: false, itemStyle: { color: SERIES_COLORS.wbgt }, lineStyle: { width: 2.5 }, data: [] }
     ]
 };
 
@@ -76,64 +73,104 @@ lineChart.setOption(lineOption);
 
 function applyWbgtChartTheme() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const axis = dark ? '#8fa3bc' : '#64748b';
-    const label = dark ? '#e8eef6' : '#1e293b';
-    const split = dark ? '#3d4f66' : '#e2e8f0';
-    const cat = dark ? '#b8c7da' : '#475569';
+    const axis = dark ? '#96a3af' : '#67737f';
+    const label = dark ? '#dde4eb' : '#25313d';
+    const split = dark ? '#2e3945' : '#e7ebef';
+    const line = dark ? '#364250' : '#d6dce2';
+    const font = { fontFamily: '"Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif' };
+    const axisLine = { lineStyle: { color: line } };
     barChart.setOption({
-        xAxis: { axisLabel: { color: cat } },
+        textStyle: font,
+        xAxis: { axisLabel: { color: label }, axisLine },
         yAxis: [
-            { axisLabel: { color: axis }, splitLine: { lineStyle: { color: split, type: 'dashed' } } },
-            { axisLabel: { color: axis } }
+            { axisLabel: { color: axis }, nameTextStyle: { color: axis }, splitLine: { lineStyle: { color: split, type: 'dashed' } } },
+            { axisLabel: { color: axis }, nameTextStyle: { color: axis } }
         ],
         series: [{ label: { color: label } }]
     });
     lineChart.setOption({
-        xAxis: { axisLabel: { color: axis } },
+        textStyle: font,
+        xAxis: { axisLabel: { color: axis }, axisLine },
         yAxis: { axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } }
     });
 }
 applyWbgtChartTheme();
 window.addEventListener('platform-theme-change', applyWbgtChartTheme);
 
-// 5. 核心联动：风险建议判定
+const riskThresholds = { low: 18, medium: 23, high: 28, veryHigh: 30 };
+
+function renderRiskRanges() {
+    const t = riskThresholds;
+    const ranges = {
+        low: '< ' + t.low + '°C',
+        medium: t.low + '–' + t.medium + '°C',
+        high: t.medium + '–' + t.high + '°C',
+        'very-high': t.high + '–' + t.veryHigh + '°C',
+        extreme: '≥ ' + t.veryHigh + '°C'
+    };
+    document.querySelectorAll('[data-range]').forEach(el => {
+        el.textContent = ranges[el.dataset.range] || '';
+    });
+}
+
+function loadRiskThresholds() {
+    fetch('/api/runtime-config', { credentials: 'same-origin' })
+        .then(res => res.json())
+        .then(data => {
+            const w = data && data.settings && data.settings.wbgt;
+            if (!w) return;
+            const low = Number(w.risk_low_max);
+            const medium = Number(w.risk_medium_max);
+            const high = Number(w.risk_high_max);
+            const veryHigh = Number(w.risk_very_high_max);
+            if ([low, medium, high, veryHigh].every(Number.isFinite)) {
+                riskThresholds.low = low;
+                riskThresholds.medium = medium;
+                riskThresholds.high = high;
+                riskThresholds.veryHigh = veryHigh;
+                renderRiskRanges();
+            }
+        })
+        .catch(err => console.warn('读取 WBGT 阈值失败，使用默认值', err));
+}
+
+const RISK_LEVELS = [
+    { key: 'low', label: '低风险' },
+    { key: 'medium', label: '中等风险' },
+    { key: 'high', label: '高风险' },
+    { key: 'very-high', label: '极高风险' },
+    { key: 'extreme', label: '极端风险' }
+];
+
+function riskLevelOf(wbgt) {
+    if (wbgt < riskThresholds.low) return RISK_LEVELS[0];
+    if (wbgt < riskThresholds.medium) return RISK_LEVELS[1];
+    if (wbgt < riskThresholds.high) return RISK_LEVELS[2];
+    if (wbgt < riskThresholds.veryHigh) return RISK_LEVELS[3];
+    return RISK_LEVELS[4];
+}
+
 function updateRiskUI(wbgt) {
     const textObj = document.getElementById('riskText');
     document.getElementById('realtime-wbgt-value').innerText = wbgt.toFixed(1);
-    
-    const levels = ['low', 'medium', 'high', 'very-high', 'extreme'];
-    levels.forEach(lvl => {
-        const el = document.getElementById(`advice-${lvl}`);
-        if(el) el.classList.remove('active');
+    const level = riskLevelOf(wbgt);
+    RISK_LEVELS.forEach(lvl => {
+        const el = document.getElementById('advice-' + lvl.key);
+        if (el) el.classList.toggle('active', lvl.key === level.key);
     });
-    
-    if (wbgt < 18) { 
-        textObj.innerText = '低风险'; textObj.style.backgroundColor = '#22c55e';
-        document.getElementById('advice-low').classList.add('active');
-    } else if (wbgt < 23) { 
-        textObj.innerText = '中等风险'; textObj.style.backgroundColor = '#eab308';
-        document.getElementById('advice-medium').classList.add('active');
-    } else if (wbgt < 28) { 
-        textObj.innerText = '高风险'; textObj.style.backgroundColor = '#f97316';
-        document.getElementById('advice-high').classList.add('active');
-    } else if (wbgt < 30) { 
-        textObj.innerText = '极高风险'; textObj.style.backgroundColor = '#ef4444';
-        document.getElementById('advice-very-high').classList.add('active');
-    } else { 
-        textObj.innerText = '极端风险'; textObj.style.backgroundColor = '#a855f7';
-        document.getElementById('advice-extreme').classList.add('active');
-    }
+    textObj.innerText = level.label;
+    textObj.dataset.level = level.key;
+    document.getElementById('heat-reading').dataset.level = level.key;
 }
 
-// 6. 显隐控制逻辑绑定
 function syncLineVisibility() {
     lineChart.setOption({
         legend: {
             selected: {
-                '环境温度': document.getElementById('chk-ta').checked,
+                '气温': document.getElementById('chk-ta').checked,
                 '相对湿度': document.getElementById('chk-rh').checked,
                 '黑球温度': document.getElementById('chk-tg').checked,
-                'WBGT指数': document.getElementById('chk-wbgt').checked
+                'WBGT': document.getElementById('chk-wbgt').checked
             }
         }
     });
@@ -142,175 +179,256 @@ function syncLineVisibility() {
     document.getElementById(id).addEventListener('change', syncLineVisibility);
 });
 
-// 7. 时间拉栏范围切分与清洗
+function setChartEmpty(empty) {
+    document.getElementById('heat-chart-empty').hidden = !empty;
+}
+
 function filterAndRenderTrend() {
-    if (!globalHistoryData || globalHistoryData.length === 0) return;
-    
+    if (!globalHistoryData || globalHistoryData.length === 0) {
+        setChartEmpty(true);
+        return;
+    }
     const rangeVal = document.getElementById('time-range-select').value;
-    const num = parseInt(rangeVal);
+    const num = parseInt(rangeVal, 10);
     let cutoffTime = Date.now();
-    
     if (rangeVal.endsWith('m')) cutoffTime -= num * 60 * 1000;
     else if (rangeVal.endsWith('h')) cutoffTime -= num * 60 * 60 * 1000;
-    
+
     const filtered = globalHistoryData.filter(item => new Date(item.created_at).getTime() >= cutoffTime);
-    
-    const taSeries = filtered.map(item => [new Date(item.created_at).getTime(), parseFloat(item.ta)]);
-    const rhSeries = filtered.map(item => [new Date(item.created_at).getTime(), parseFloat(item.rh)]);
-    const tgSeries = filtered.map(item => [new Date(item.created_at).getTime(), parseFloat(item.tg)]);
-    const wbgtSeries = filtered.map(item => [new Date(item.created_at).getTime(), parseFloat(item.wbgt)]);
-    
+    const pick = key => filtered.map(item => [new Date(item.created_at).getTime(), parseFloat(item[key])]);
+    setChartEmpty(filtered.length === 0);
     lineChart.setOption({
-        series: [ { data: taSeries }, { data: rhSeries }, { data: tgSeries }, { data: wbgtSeries } ]
+        series: [{ data: pick('ta') }, { data: pick('rh') }, { data: pick('tg') }, { data: pick('wbgt') }]
     });
 }
 document.getElementById('time-range-select').addEventListener('change', filterAndRenderTrend);
 
-// 8. 实时数据纯渲染管道 (全公式移除，实现完全零计算)
-const baseUrl = window.location.origin; 
+const baseUrl = window.location.origin;
 const targetSensorId = '1';
 
-function renderDashboard(data) {
-    if (!data) return;
-    const wbgt = parseFloat(data.wbgt);
-    const ta = parseFloat(data.ta);
-    const tg = parseFloat(data.tg);
-    const rh = parseFloat(data.rh);
-
-    // 1. 基础传感器指标写入
-    document.getElementById('val-ta').innerText = ta.toFixed(1);
-    document.getElementById('val-tg').innerText = tg.toFixed(1);
-    document.getElementById('val-rh').innerText = rh.toFixed(1);
-
-    // 2. 动态检测 API 中是否存在风速(WS)数据流
-    const wsVal = data.ws ?? data.WS;
-    if (wsVal !== undefined && wsVal !== null) {
-        document.getElementById('val-ws').innerText = parseFloat(wsVal).toFixed(1);
-    } else {
-        document.getElementById('val-ws').innerText = "--.-";
-    }
-
-    // 3. 动态检测 API 中是否存在太阳辐射数据流（兼容支持 se / sr 字段名）
-    const srVal = data.sr ?? data.se ?? data.SR ?? data.SE;
-    if (srVal !== undefined && srVal !== null) {
-        document.getElementById('val-sr').innerText = parseFloat(srVal).toFixed(1);
-    } else {
-        document.getElementById('val-sr').innerText = "--.-";
-    }
-    
-    // 4. 后端全量衍生指标数据注入渲染
-    if (data.e !== undefined && data.e !== null) document.getElementById('val-e').innerText = parseFloat(data.e).toFixed(1);
-    if (data.tnw !== undefined && data.tnw !== null) document.getElementById('val-tnw').innerText = parseFloat(data.tnw).toFixed(1);
-    if (data.vpd !== undefined && data.vpd !== null) document.getElementById('val-vpd').innerText = parseFloat(data.vpd).toFixed(2);
-    if (data.skin_wettedness !== undefined && data.skin_wettedness !== null) document.getElementById('val-skin').innerText = parseFloat(data.skin_wettedness).toFixed(1);
-
-    updateRiskUI(wbgt);
-    barChart.setOption({ series: [{ data: [ta.toFixed(1), rh.toFixed(1), wbgt.toFixed(1)] }] });
+function fixed(v, digits) {
+    if (v === undefined || v === null || v === '') return '—';
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n.toFixed(digits) : '—';
 }
 
-// 9. 数据初始化及长轮询
+function renderDashboard(data) {
+    if (!data || data.wbgt == null || !Number.isFinite(Number(data.wbgt))) return;
+    document.body.classList.add('heat-has-reading');
+    const wbgt = parseFloat(data.wbgt);
+    const ta = parseFloat(data.ta);
+    const rh = parseFloat(data.rh);
+
+    document.getElementById('val-ta').textContent = fixed(data.ta, 1);
+    document.getElementById('val-tg').textContent = fixed(data.tg, 1);
+    document.getElementById('val-rh').textContent = fixed(data.rh, 1);
+    document.getElementById('val-ws').textContent = fixed(data.ws ?? data.WS, 1);
+    document.getElementById('val-sr').textContent = fixed(data.sr ?? data.se ?? data.SR ?? data.SE, 1);
+    document.getElementById('val-e').textContent = fixed(data.e, 1);
+    document.getElementById('val-tnw').textContent = fixed(data.tnw, 1);
+    document.getElementById('val-vpd').textContent = fixed(data.vpd, 2);
+    document.getElementById('val-skin').textContent = fixed(data.skin_wettedness, 1);
+
+    const at = data.created_at ? new Date(data.created_at) : null;
+    document.getElementById('heat-updated').textContent = at && !isNaN(at.getTime())
+        ? '更新于 ' + at.toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '';
+
+    updateRiskUI(wbgt);
+    barChart.setOption({ series: [{ data: [fixed(ta, 1), fixed(rh, 1), wbgt.toFixed(1)] }] });
+}
+
 function loadHistoryData() {
     fetch(`${baseUrl}/api/history/${targetSensorId}`)
         .then(res => res.json())
         .then(history => {
-            if (!Array.isArray(history)) return;
+            if (!Array.isArray(history)) { setChartEmpty(true); return; }
             globalHistoryData = history;
             filterAndRenderTrend();
             syncLineVisibility();
             if (history.length > 0) renderDashboard(history[history.length - 1]);
         })
-        .catch(err => console.error("趋势链路通讯故障:", err));
+        .catch(err => {
+            setChartEmpty(true);
+            console.error('读取历史数据失败', err);
+        });
 }
 
 function pollRealtimeData() {
-    fetch(`${baseUrl}/api/realtime/${targetSensorId}`)
+    return fetch(`${baseUrl}/api/realtime/${targetSensorId}`)
         .then(res => res.json())
         .then(data => {
-            if (data) {
+            if (data && data.wbgt != null && Number.isFinite(Number(data.wbgt))) {
                 renderDashboard(data);
-                if (globalHistoryData.length > 0) {
-                    const lastSec = globalHistoryData[globalHistoryData.length - 1];
-                    if (!data.created_at || new Date(data.created_at).getTime() > new Date(lastSec.created_at).getTime()) {
-                        data.created_at = new Date().toISOString(); 
-                        globalHistoryData.push(data);
-                        filterAndRenderTrend();
-                    }
+                const last = globalHistoryData[globalHistoryData.length - 1];
+                if (!last || !data.created_at || new Date(data.created_at).getTime() > new Date(last.created_at).getTime()) {
+                    if (!data.created_at) data.created_at = new Date().toISOString();
+                    globalHistoryData.push(data);
+                    filterAndRenderTrend();
                 }
             }
         })
-        .catch(err => console.error("实时管道读取异常:", err));
+        .catch(err => console.error('读取实时数据失败', err));
 }
 
-// ================= 10. 系统多模块健康状态检查 =================
 function checkSystemStatus() {
     const badge = document.getElementById('system-status-badge');
     if (!badge) return;
-
-    // 统一使用 .json() 解析后端传来的 { status: 'ok' } 数据
     Promise.all([
         fetch(`${baseUrl}/api/health`).then(res => res.json()).catch(() => ({ status: 'error' })),
         fetch(`${baseUrl}/api/db-status`).then(res => res.json()).catch(() => ({ status: 'error' })),
         fetch(`${baseUrl}/api/mqtt-status`).then(res => res.json()).catch(() => ({ status: 'error' }))
     ]).then(([healthData, dbData, mqttData]) => {
-        // 安全读取状态字段
         const isHealthOk = healthData?.status === 'ok';
         const isDbOk = dbData?.status === 'ok';
         const isMqttOk = mqttData?.status === 'ok';
-
-        let notOkCount = 0;
-        if (!isHealthOk) notOkCount++;
-        if (!isDbOk) notOkCount++;
-        if (!isMqttOk) notOkCount++;
-
-        // 逻辑判定 1：两个及以上模块没有 OK -> 显示系统运行降级
-        if (notOkCount >= 2) {
-            badge.innerText = '● 系统运行降级';
-            badge.style.color = '#ef4444'; 
-            return;
-        }
-
-        // 逻辑判定 2：全部正常 -> 显示系统运行正常
-        if (notOkCount === 0) {
-            badge.innerText = '● 系统运行正常';
-            badge.style.color = '#4ade80'; 
-            return;
-        }
-
-        // 逻辑判定 3：只有一个模块没有 OK，精准提示单点错误
-        if (!isHealthOk) {
-            badge.innerText = '● 系统错误';
-            badge.style.color = '#f97316'; 
-        } else if (!isDbOk) {
-            badge.innerText = '● DB错误';
-            badge.style.color = '#f97316';
-        } else if (!isMqttOk) {
-            badge.innerText = '● MQTT错误';
-            badge.style.color = '#f97316';
-        }
-    }).catch(err => {
-        console.error("健康检查异常:", err);
-    });
+        const notOkCount = [isHealthOk, isDbOk, isMqttOk].filter(ok => !ok).length;
+        let text = '数据服务正常';
+        if (notOkCount >= 2) text = '数据服务未就绪';
+        else if (!isHealthOk) text = '健康检查失败';
+        else if (!isDbOk) text = '数据库未连接';
+        else if (!isMqttOk) text = '探头未连接';
+        badge.textContent = text;
+        badge.dataset.state = notOkCount === 0 ? 'ok' : 'error';
+    }).catch(err => console.error('健康检查异常', err));
 }
 
-// 绑定手动刷新事件
 const manualRefreshBtn = document.getElementById('btn-manual-refresh');
 if (manualRefreshBtn) {
     manualRefreshBtn.addEventListener('click', () => {
-        manualRefreshBtn.classList.add('refreshing');
-        pollRealtimeData();
-        // 动画控制
-        setTimeout(() => {
-            manualRefreshBtn.classList.remove('refreshing');
-        }, 800);
+        manualRefreshBtn.disabled = true;
+        checkSystemStatus();
+        Promise.resolve(pollRealtimeData()).finally(() => {
+            setTimeout(() => { manualRefreshBtn.disabled = false; }, 400);
+        });
     });
 }
 
-// 初始化执行一次，之后每 5 秒自动轮询检查一次状态
+function loadUser() {
+    fetch('/api/session', { credentials: 'same-origin' })
+        .then(res => res.json())
+        .then(data => {
+            if (data && data.success && data.user) document.getElementById('heat-user').textContent = data.user.username || '';
+        })
+        .catch(() => {});
+}
+
+var currentWbgtDevice = '';
+function wbgtApi(pathname) {
+    return new URL('api/' + pathname, document.baseURI).toString();
+}
+function renderDeviceDashboard(data) {
+    if (!data) return;
+    var m = data.latest || {};
+    var val = function (code) {
+        return m[code] && m[code].value_num != null ? m[code].value_num : null;
+    };
+    var wbgt = val('wbgt');
+    var ta = val('temperature');
+    var rh = val('humidity');
+    var tg = val('black_globe_temperature');
+    document.getElementById('val-ta').textContent = fixed(ta, 1);
+    document.getElementById('val-tg').textContent = fixed(tg, 1);
+    document.getElementById('val-rh').textContent = fixed(rh, 1);
+    document.getElementById('val-ws').textContent = fixed(val('wind_speed'), 1);
+    document.getElementById('val-tnw').textContent = fixed(val('natural_wet_bulb_temperature'), 1);
+    var sensorStatus = m.sensor_status ? (m.sensor_status.value_text || '') : '';
+    var updated = document.getElementById('heat-updated');
+    var at = data.last_captured_at ? new Date(data.last_captured_at) : null;
+    updated.textContent = (at && !isNaN(at.getTime())
+        ? '更新于 ' + at.toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '')
+        + (sensorStatus ? ' · 设备状态：' + sensorStatus : '');
+    if (wbgt == null || !Number.isFinite(Number(wbgt))) {
+        document.getElementById('realtime-wbgt-value').textContent = '--.-';
+        var rt = document.getElementById('riskText');
+        rt.innerText = sensorStatus && /error|fault|invalid|fail|异常|故障|错误|失效/i.test(sensorStatus)
+            ? '传感器异常，不生成风险等级' : '无 WBGT 读数';
+        rt.dataset.level = 'none';
+        document.getElementById('heat-reading').dataset.level = 'none';
+        setChartEmpty(!(globalHistoryData && globalHistoryData.length));
+        return;
+    }
+    document.body.classList.add('heat-has-reading');
+    document.getElementById('realtime-wbgt-value').innerText = Number(wbgt).toFixed(1);
+    if (data.risk && data.risk.thresholds) {
+        riskThresholds.low = data.risk.thresholds.low_max;
+        riskThresholds.medium = data.risk.thresholds.medium_max;
+        riskThresholds.high = data.risk.thresholds.high_max;
+        riskThresholds.veryHigh = data.risk.thresholds.very_high_max;
+        renderRiskRanges();
+    } else {
+        loadRiskThresholds();
+    }
+    updateRiskUI(Number(wbgt));
+    if (data.risk) {
+        var rt2 = document.getElementById('riskText');
+        rt2.innerText = data.risk.label + (data.risk.rule_source === 'rule' ? '（规则 #' + data.risk.rule_id + '）' : '（系统阈值）');
+        rt2.dataset.level = data.risk.level === 'very_high' ? 'very-high' : data.risk.level;
+        document.getElementById('heat-reading').dataset.level = data.risk.level === 'very_high' ? 'very-high' : data.risk.level;
+    }
+    barChart.setOption({ series: [{ data: [fixed(ta, 1), fixed(rh, 1), Number(wbgt).toFixed(1)] }] });
+}
+function loadDeviceView(deviceNo) {
+    currentWbgtDevice = deviceNo || '';
+    if (!currentWbgtDevice) {
+        loadHistoryData();
+        pollRealtimeData();
+        return;
+    }
+    return Promise.all([
+        fetch(wbgtApi('wbgt-devices/' + encodeURIComponent(currentWbgtDevice) + '/latest'), { credentials: 'same-origin' }).then(function (r) { return r.json(); }),
+        fetch(wbgtApi('wbgt-devices/' + encodeURIComponent(currentWbgtDevice) + '/history?hours=12'), { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+    ]).then(function (arr) {
+        if (arr[0] && arr[0].success) renderDeviceDashboard(arr[0].data);
+        if (arr[1] && arr[1].success) {
+            globalHistoryData = (arr[1].data && arr[1].data.items) || [];
+            filterAndRenderTrend();
+            syncLineVisibility();
+        }
+    }).catch(function (err) {
+        console.error('读取设备 WBGT 数据失败', err);
+        setChartEmpty(true);
+    });
+}
+function loadWbgtDevices() {
+    var sel = document.getElementById('wbgt-device-select');
+    if (!sel) return;
+    fetch(wbgtApi('wbgt-devices'), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (!res || !res.success) return;
+            var items = (res.data && res.data.items) || [];
+            sel.innerHTML = '<option value="">原生探头 1</option>' + items.map(function (d) {
+                return '<option value="' + String(d.device_no).replace(/"/g, '&quot;') + '">' +
+                    (d.name || d.device_no) + '（' + d.device_no + '）</option>';
+            }).join('');
+            if (currentWbgtDevice) sel.value = currentWbgtDevice;
+        })
+        .catch(function () { /* 无权限或无设备时保留原生探头 */ });
+}
+var deviceSelect = document.getElementById('wbgt-device-select');
+if (deviceSelect) {
+    deviceSelect.addEventListener('change', function () { loadDeviceView(deviceSelect.value); });
+}
+
+renderRiskRanges();
+loadRiskThresholds();
+loadUser();
+loadWbgtDevices();
 checkSystemStatus();
 setInterval(checkSystemStatus, 5000);
 
 loadHistoryData();
-// 变更为 5 分钟 (300000毫秒) 常规自动刷新机制
-setInterval(pollRealtimeData, 300000);
+setInterval(function () {
+    if (currentWbgtDevice) loadDeviceView(currentWbgtDevice);
+    else pollRealtimeData();
+}, 300000);
 
 window.addEventListener('resize', () => { barChart.resize(); lineChart.resize(); });
+
+document.querySelectorAll('.heat-details').forEach(section => {
+    section.addEventListener('toggle', () => {
+        if (section.open) requestAnimationFrame(() => barChart.resize());
+    });
+});

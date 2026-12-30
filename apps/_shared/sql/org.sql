@@ -1,3 +1,5 @@
+-- [LEGACY] 旧版安装基线（org 库），仅作历史留档。
+-- 统一安装请使用 apps/_shared/sql/schema.sql（由生产真实 DDL 反向生成）。
 -- 组织主库（门户 + RMS 共用）：首次安装由系统自动执行
 -- CREATE DATABASE 由安装程序完成，本文件只建表
 
@@ -27,6 +29,10 @@ CREATE TABLE IF NOT EXISTS volunteers (
   id_card_no VARCHAR(64) NULL COMMENT '当前实体证件号；未绑定为 NULL',
   blood_type VARCHAR(16) NULL,
   phone VARCHAR(20) NULL,
+  email VARCHAR(128) NULL,
+  wechat VARCHAR(64) NULL,
+  emergency_contact VARCHAR(64) NULL,
+  emergency_phone VARCHAR(20) NULL,
   agency VARCHAR(64) NOT NULL DEFAULT '',
   avatar_url VARCHAR(255) NULL,
   status VARCHAR(32) NOT NULL DEFAULT 'active',
@@ -59,6 +65,7 @@ CREATE TABLE IF NOT EXISTS certs_internal (
   volunteer_id INT UNSIGNED NOT NULL,
   cert_name VARCHAR(255) NOT NULL,
   issue_date DATE NULL,
+  expiry_date DATE NULL,
   image_url VARCHAR(255) NULL,
   show_on_dispatch TINYINT NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
@@ -86,9 +93,32 @@ CREATE TABLE IF NOT EXISTS events (
   responder_id INT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   completed_at DATETIME NULL,
+  event_no VARCHAR(32) NULL COMMENT '事件编号（eCad.09）：YYYYMMDDHHMMSS-NNNNNN',
+  source VARCHAR(24) NOT NULL DEFAULT 'dispatch' COMMENT 'dispatch / public / qr',
+  qr_id INT UNSIGNED NULL,
+  report_no VARCHAR(32) NULL COMMENT '二维码上报编号',
+  location_type VARCHAR(16) NULL COMMENT 'outdoor / indoor',
+  latitude DOUBLE NULL,
+  longitude DOUBLE NULL,
+  building_id VARCHAR(32) NULL,
+  floor_id VARCHAR(32) NULL,
+  floor_plan_id INT UNSIGNED NULL,
+  x DOUBLE NULL,
+  y DOUBLE NULL,
+  zone_id VARCHAR(32) NULL,
+  location_label VARCHAR(255) NULL,
+  reported_at DATETIME NULL COMMENT '上报时间（二维码提交时间）',
+  confirmed_at DATETIME NULL,
+  confirmed_by VARCHAR(64) NULL,
+  duplicate_of_event_id INT UNSIGNED NULL COMMENT '疑似重复 / 已关联的目标事件',
+  merged_at DATETIME NULL,
   PRIMARY KEY (id),
   KEY idx_events_status (status),
-  KEY idx_events_priority (priority)
+  KEY idx_events_priority (priority),
+  UNIQUE KEY uk_events_event_no (event_no),
+  KEY idx_events_qr (qr_id),
+  KEY idx_events_duplicate_of (duplicate_of_event_id),
+  KEY idx_events_reported_at (reported_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -100,7 +130,7 @@ CREATE TABLE IF NOT EXISTS settings (
   PRIMARY KEY (id),
   UNIQUE KEY uk_settings_cat_key (category, setting_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  COMMENT='统一平台系统设置';
+  COMMENT='AREON 系统设置';
 
 CREATE TABLE IF NOT EXISTS org_settings_logs (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -226,7 +256,7 @@ CREATE TABLE IF NOT EXISTS auth_refresh_tokens (
   user_id INT NOT NULL,
   username VARCHAR(64) NULL,
   role VARCHAR(32) NULL,
-  volunteer_id INT NULL,
+  member_id INT NULL,
   family_id VARCHAR(64) NOT NULL,
   exp INT UNSIGNED NOT NULL,
   revoked TINYINT NOT NULL DEFAULT 0,
@@ -246,6 +276,9 @@ CREATE TABLE IF NOT EXISTS auth_login_logs (
   device VARCHAR(255) NULL,
   reason VARCHAR(64) NULL,
   source VARCHAR(16) NOT NULL DEFAULT 'portal',
+  branch_id INT UNSIGNED NULL,
+  site_id INT UNSIGNED NULL,
+  agency_id INT UNSIGNED NULL,
   PRIMARY KEY (id),
   KEY idx_all_time (created_at),
   KEY idx_all_user (username, created_at),
@@ -258,3 +291,63 @@ CREATE TABLE IF NOT EXISTS auth_lockouts (
   locked_until DATETIME NULL,
   PRIMARY KEY (username_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS qr_codes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  token VARCHAR(64) NOT NULL COMMENT '公开唯一 token，随机生成',
+  name VARCHAR(128) NOT NULL,
+  location_type VARCHAR(16) NOT NULL DEFAULT 'outdoor' COMMENT 'outdoor / indoor',
+  latitude DOUBLE NULL,
+  longitude DOUBLE NULL,
+  building_id VARCHAR(32) NULL,
+  building_name VARCHAR(128) NULL,
+  floor_id VARCHAR(32) NULL,
+  floor_name VARCHAR(64) NULL,
+  floor_plan_id INT UNSIGNED NULL,
+  x DOUBLE NULL COMMENT '0~1 归一化横坐标',
+  y DOUBLE NULL COMMENT '0~1 归一化纵坐标',
+  zone_id VARCHAR(32) NULL,
+  zone_name VARCHAR(128) NULL,
+  location_label VARCHAR(255) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active / disabled / revoked',
+  expires_at DATETIME NULL,
+  created_by VARCHAR(64) NULL,
+  updated_by VARCHAR(64) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  revoked_at DATETIME NULL,
+  revoked_by VARCHAR(64) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_qr_token (token),
+  KEY idx_qr_status (status),
+  KEY idx_qr_type (location_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='上报二维码';
+
+CREATE TABLE IF NOT EXISTS qr_reports (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  qr_id INT UNSIGNED NOT NULL,
+  token VARCHAR(64) NOT NULL,
+  report_no VARCHAR(32) NOT NULL,
+  event_id INT UNSIGNED NULL,
+  report_type VARCHAR(32) NULL,
+  title VARCHAR(255) NULL,
+  location_type VARCHAR(16) NOT NULL DEFAULT 'outdoor',
+  latitude DOUBLE NULL,
+  longitude DOUBLE NULL,
+  building_id VARCHAR(32) NULL,
+  floor_id VARCHAR(32) NULL,
+  floor_plan_id INT UNSIGNED NULL,
+  x DOUBLE NULL,
+  y DOUBLE NULL,
+  zone_id VARCHAR(32) NULL,
+  location_label VARCHAR(255) NOT NULL,
+  content_hash CHAR(64) NULL,
+  client_ip VARCHAR(64) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_qr_report_no (report_no),
+  KEY idx_qr_report_qr (qr_id, created_at),
+  KEY idx_qr_report_ip (client_ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='二维码上报记录';

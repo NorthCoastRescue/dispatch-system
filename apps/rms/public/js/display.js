@@ -1,7 +1,3 @@
-/**
- * 调度状态展示页（大屏只读）
- * 全屏态势板：放大字号、弱化账号区；不可指派/改事件/广播。
- */
 let currentUser = null;
 let socket = null;
 let allEvents = [];
@@ -13,7 +9,7 @@ let latestDashboardEvents = [];
 let openEventDetailId = null;
 let chartType = null;
 let chartPriority = null;
-let chartScope = 'active'; // active | completed | all
+let chartScope = 'active';
 let chartsEnabled = true;
 let chartRotate = false;
 let chartSkipEmpty = true;
@@ -26,7 +22,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initDisplayClock();
     const res = await fetch('/api/me');
     const data = await res.json();
-    if (!data.success || data.user.role !== 'admin') {
+    if (!data.success || (data.permissions || []).indexOf('display.view') === -1) {
         window.location.href = '/login.php?redirect=' + encodeURIComponent('/rms/display.html');
         return;
     }
@@ -35,7 +31,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     initHeader(currentUser);
     initEventCharts();
     await loadDisplaySettings();
-    await loadAgencySettings();
 
     socket = io(window.Platform ? window.Platform.ioOptions() : { path: '/rms/socket.io' });
 
@@ -48,7 +43,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     bindDisplayUi();
     setInterval(() => {
-        loadAgencySettings();
         loadDisplaySettings({ quiet: true });
     }, 30000);
 });
@@ -107,7 +101,7 @@ function themeIsDark() {
 }
 
 function chartTextColor() {
-    return themeIsDark() ? '#b8c7da' : '#5a6b7d';
+    return themeIsDark() ? '#96a3af' : '#67737f';
 }
 
 function initEventCharts() {
@@ -117,10 +111,24 @@ function initEventCharts() {
     if (typeEl) chartType = echarts.init(typeEl);
     if (prioEl) chartPriority = echarts.init(prioEl);
 
-    window.addEventListener('resize', () => {
+    const resizeCharts = () => {
         if (chartType) chartType.resize();
         if (chartPriority) chartPriority.resize();
-    });
+    };
+    let resizeRaf = 0;
+    const scheduleResize = () => {
+        cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(resizeCharts);
+    };
+    window.addEventListener('resize', scheduleResize);
+    const statsEl = document.getElementById('dw-stats');
+    if (statsEl) statsEl.addEventListener('toggle', scheduleResize);
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(scheduleResize);
+        if (statsEl) ro.observe(statsEl);
+        const chartsEl = document.getElementById('dw-charts');
+        if (chartsEl) ro.observe(chartsEl);
+    }
 
     const mo = new MutationObserver(() => {
         renderEventCharts(latestDashboardEvents || []);
@@ -130,7 +138,7 @@ function initEventCharts() {
 
 async function loadDisplaySettings(opts = {}) {
     try {
-        const res = await fetch('/api/system-settings', { credentials: 'same-origin' });
+        const res = await fetch('/api/runtime-config', { credentials: 'same-origin' });
         const data = await res.json();
         if (!data || !data.success || !data.settings || !data.settings.rms) return;
         const rms = data.settings.rms;
@@ -157,6 +165,15 @@ async function loadDisplaySettings(opts = {}) {
         syncScopeTabs();
         setupChartRotation();
         renderEventCharts(latestDashboardEvents || []);
+
+        const rawAgency = rms.agency_list || '';
+        agencyListFromSettings = String(rawAgency)
+            .split(/[\n\r,，;；]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+        renderAgencyFilterBar(
+            (latestDashboardUsers || []).filter((u) => u.status !== 6 && u.status != null)
+        );
     } catch (e) {
         console.log('展示面板设置读取失败', e && e.message ? e.message : e);
     }
@@ -191,7 +208,6 @@ function setupChartRotation() {
     }, chartRotateSec * 1000);
 }
 
-/** 找下一个统计范围；开启跳过空数据时，避开 0 件的范围 */
 function nextChartScope(fromScope) {
     const start = Math.max(0, CHART_SCOPE_ORDER.indexOf(fromScope));
     for (let step = 1; step <= CHART_SCOPE_ORDER.length; step++) {
@@ -200,7 +216,6 @@ function nextChartScope(fromScope) {
         const count = filterEventsByScope(latestDashboardEvents || [], cand).length;
         if (count > 0) return cand;
     }
-    // 全部范围都没数据：停在当前，避免空转
     return fromScope;
 }
 
@@ -209,7 +224,6 @@ function setChartScope(scope, fromUser) {
     chartScope = scope;
     syncScopeTabs();
     if (fromUser) {
-        // 手动切换后重启轮换计时，避免刚点就被切走
         setupChartRotation();
     }
     renderEventCharts(latestDashboardEvents || []);
@@ -234,7 +248,7 @@ function renderEventCharts(events) {
 
     const list = filterEventsByScope(events, chartScope);
     const meta = document.getElementById('chart-scope-meta');
-    if (meta) meta.textContent = `${CHART_SCOPE_LABEL[chartScope] || ''} · ${list.length} 件`;
+    if (meta) meta.textContent = `${CHART_SCOPE_LABEL[chartScope] || ''} ${list.length} 件`;
 
     const chartsEl = document.getElementById('dw-charts');
     const emptyEl = document.getElementById('dw-charts-empty');
@@ -253,10 +267,10 @@ function renderEventCharts(events) {
 
     const typeOrder = ['医疗事件求助', '安全问题求助', '其他问题求助', '未分类'];
     const typeColors = {
-        '医疗事件求助': '#dc2626',
-        '安全问题求助': '#d97706',
-        '其他问题求助': '#0056b3',
-        '未分类': '#94a3b8'
+        '医疗事件求助': '#c4493b',
+        '安全问题求助': '#d9861f',
+        '其他问题求助': '#3a78ba',
+        '未分类': '#8a96a3'
     };
     const typeCount = { '医疗事件求助': 0, '安全问题求助': 0, '其他问题求助': 0, '未分类': 0 };
     list.forEach((ev) => {
@@ -276,7 +290,7 @@ function renderEventCharts(events) {
     });
 
     const textColor = chartTextColor();
-    const axisLine = themeIsDark() ? '#3d4f66' : '#b8c9db';
+    const axisLine = themeIsDark() ? '#364250' : '#d6dce2';
 
     if (chartType) {
         chartType.setOption({
@@ -297,7 +311,7 @@ function renderEventCharts(events) {
                 avoidLabelOverlap: true,
                 itemStyle: {
                     borderRadius: 0,
-                    borderColor: themeIsDark() ? '#1a2332' : '#fff',
+                    borderColor: themeIsDark() ? '#222a33' : '#fff',
                     borderWidth: 2
                 },
                 label: { color: textColor, fontSize: 11, formatter: '{c}' },
@@ -305,7 +319,7 @@ function renderEventCharts(events) {
                 data: typeData
             }]
         }, true);
-        chartType.resize();
+        requestAnimationFrame(() => { if (chartType) chartType.resize(); });
     }
 
     if (chartPriority) {
@@ -331,25 +345,25 @@ function renderEventCharts(events) {
                 type: 'bar',
                 barWidth: 28,
                 data: [
-                    { value: prioCount[1], itemStyle: { color: '#dc2626' } },
-                    { value: prioCount[2], itemStyle: { color: '#d97706' } },
-                    { value: prioCount[3], itemStyle: { color: '#059669' } }
+                    { value: prioCount[1], itemStyle: { color: '#c4493b' } },
+                    { value: prioCount[2], itemStyle: { color: '#d9861f' } },
+                    { value: prioCount[3], itemStyle: { color: '#3b8f4e' } }
                 ],
                 label: {
                     show: true,
                     position: 'top',
                     color: textColor,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     fontSize: 12
                 }
             }]
         }, true);
-        chartPriority.resize();
+        requestAnimationFrame(() => { if (chartPriority) chartPriority.resize(); });
     }
 }
 
 function personDisplayName(u) {
-    const name = (u && (u.display_name || u.volunteer_name || u.name || u.username)) || '未命名';
+    const name = (u && (u.display_name || u.member_name || u.name || u.username)) || '未命名';
     return String(name).trim() || '未命名';
 }
 
@@ -361,11 +375,11 @@ const ACTION_LABEL = {
     public_report: '外部上报',
     add_event: '创建事件',
     update_event: '修改事件',
-    assign_event: '指派人员（待确认）',
-    batch_assign_event: '批量指派（待确认）',
-    unassign_event: '取消指派',
-    accept_assign: '接受指派',
-    reject_assign: '拒绝指派',
+    assign_event: '派发人员（待确认）',
+    batch_assign_event: '批量派发（待确认）',
+    unassign_event: '取消派发',
+    accept_assign: '接受派发',
+    reject_assign: '拒绝派发',
     complete_event: '结案完成',
     reopen_event: '重新打开',
     change_status: '状态变更',
@@ -405,33 +419,14 @@ function parseReportTypeFromDescription(description) {
 
 function reportTypeBadgeHtml(reportType) {
     if (!reportType) return '';
-    return `<span class="dw-badge dw-badge-type">${escapeHtml(reportType)}</span>`;
+    return `<span class="rd-badge is-type">${escapeHtml(reportType)}</span>`;
 }
 
 function priorityBadgeHtml(priority) {
     const p = Number(priority);
-    if (p === 1) return '<span class="dw-badge dw-badge-high">高优先级</span>';
-    if (p === 2) return '<span class="dw-badge dw-badge-mid">中优先级</span>';
-    return '<span class="dw-badge dw-badge-low">低优先级</span>';
-}
-
-async function loadAgencySettings() {
-    try {
-        const res = await fetch('/api/system-settings', { credentials: 'same-origin' });
-        const data = await res.json();
-        if (data && data.success && data.settings && data.settings.rms) {
-            const raw = data.settings.rms.agency_list || '';
-            agencyListFromSettings = String(raw)
-                .split(/[\n\r,，;；]+/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-            renderAgencyFilterBar(
-                (latestDashboardUsers || []).filter((u) => u.status !== 6 && u.status != null)
-            );
-        }
-    } catch (e) {
-        console.log('分区设置读取失败', e && e.message ? e.message : e);
-    }
+    if (p === 1) return '<span class="rd-badge is-p1">高优先级</span>';
+    if (p === 2) return '<span class="rd-badge is-p2">中优先级</span>';
+    return '<span class="rd-badge is-p3">低优先级</span>';
 }
 
 function renderAgencyFilterBar(visibleUsers) {
@@ -492,6 +487,9 @@ function bindDisplayUi() {
     const backdrop = document.getElementById('drawer-event-backdrop');
     if (btnClose) btnClose.addEventListener('click', closeEventDrawer);
     if (backdrop) backdrop.addEventListener('click', closeEventDrawer);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && openEventDetailId) closeEventDrawer();
+    });
 }
 
 function closeEventDrawer() {
@@ -514,7 +512,7 @@ async function openEventDetail(eventId) {
     drawer.classList.remove('hidden');
     drawer.setAttribute('aria-hidden', 'false');
     if (titleEl) titleEl.textContent = '加载中…';
-    body.innerHTML = '<div class="text-center text-gray-400 py-10">加载中…</div>';
+    body.innerHTML = '<div class="rd-empty">正在读取…</div>';
     await refreshOpenEventDrawer();
 }
 
@@ -533,19 +531,19 @@ async function refreshOpenEventDrawer() {
         try {
             data = raw ? JSON.parse(raw) : null;
         } catch (_) {
-            body.innerHTML = `<div class="text-center text-red-500 py-8 text-xs px-3">事件详情加载失败</div>`;
+            body.innerHTML = '<div class="rd-empty">事件详情读取失败，请稍后再点一次。</div>';
             if (titleEl) titleEl.textContent = '读取失败';
             return;
         }
         if (!data || !data.success || !data.event) {
-            body.innerHTML = `<div class="text-center text-amber-600 py-8">${escapeHtml((data && data.message) || '读取失败')}</div>`;
+            body.innerHTML = `<div class="rd-empty">${escapeHtml((data && data.message) || '读取失败')}</div>`;
             return;
         }
         renderEventDrawer(data);
     } catch (err) {
         console.error('[display event detail]', err);
         if (titleEl) titleEl.textContent = '读取失败';
-        body.innerHTML = '<div class="text-center text-red-500 py-8">事件详情加载失败</div>';
+        body.innerHTML = '<div class="rd-empty">事件详情读取失败，请稍后再点一次。</div>';
     }
 }
 
@@ -555,94 +553,56 @@ function renderEventDrawer(data) {
     const body = document.getElementById('ed-body');
     if (titleEl) titleEl.textContent = ev.title || ('事件 #' + ev.id);
 
-    const priorityBadge = Number(ev.priority) === 1
-        ? '<span class="text-xs bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded">高优先级</span>'
-        : (Number(ev.priority) === 2
-            ? '<span class="text-xs bg-amber-100 text-amber-700 font-bold px-2 py-0.5 rounded">中优先级</span>'
-            : '<span class="text-xs bg-green-100 text-green-700 font-bold px-2 py-0.5 rounded">低优先级</span>');
     const statusBadge = ev.status === '已完成'
-        ? '<span class="text-xs bg-gray-200 text-gray-700 font-bold px-2 py-0.5 rounded">已完成</span>'
-        : '<span class="text-xs bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded">进行中</span>';
+        ? '<span class="rd-badge is-closed">已完成</span>'
+        : '<span class="rd-badge is-open">进行中</span>';
 
     const personnel = data.personnel || [];
     const personnelHtml = personnel.length
         ? personnel.map((p) => {
             const st = STATUS_TEXT[p.status] || ('状态' + p.status);
-            return `<div class="flex justify-between items-center gap-2 py-2 border-b border-gray-100 last:border-0">
-                <div class="min-w-0">
-                    <div class="font-semibold text-gray-800 text-base truncate">${escapeHtml(p.display_name)}</div>
-                </div>
-                <div class="text-sm text-gray-600 shrink-0">${escapeHtml(st)}</div>
-            </div>`;
+            return `<div class="rd-people-row"><span>${escapeHtml(p.display_name)}</span><span>${escapeHtml(st)}</span></div>`;
         }).join('')
-        : '<div class="text-gray-400 text-sm py-2">暂无关联人员</div>';
+        : '<div class="rd-empty">还没有派发人员。</div>';
 
     const timeline = data.timeline || [];
     const timelineHtml = timeline.length
-        ? timeline.map((log, idx) => {
+        ? '<ol class="rd-timeline">' + timeline.map((log) => {
             const label = ACTION_LABEL[log.action] || log.action || '操作';
             const actor = log.actor_username || (log.actor_user_id ? ('#' + log.actor_user_id) : '系统');
-            return `<div class="relative pl-5 pb-4 last:pb-0">
-                <div class="absolute left-0 top-1.5 w-2.5 h-2.5 rounded-full bg-[#0056b3] border-2 border-white shadow"></div>
-                ${idx < timeline.length - 1 ? '<div class="absolute left-[4px] top-4 bottom-0 w-px bg-blue-100"></div>' : ''}
-                <div class="text-[11px] text-gray-400 font-mono">${escapeHtml(formatDate(log.created_at))}</div>
-                <div class="mt-0.5"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(label)}</span></div>
-                <div class="text-sm text-gray-800 mt-1 font-medium">${escapeHtml(log.summary || label)}</div>
-                <div class="text-[11px] text-gray-500 mt-0.5">操作人：${escapeHtml(actor)}</div>
-            </div>`;
-        }).join('')
-        : '<div class="text-gray-400 text-sm py-2">暂无时间线记录</div>';
+            return `<li>
+                <div class="rd-tl-head"><span class="rd-tl-time">${escapeHtml(formatDate(log.created_at))}</span><span class="rd-tl-label">${escapeHtml(label)}</span></div>
+                <div class="rd-tl-text">${escapeHtml(log.summary || label)}</div>
+                <div class="rd-tl-actor">操作人：${escapeHtml(actor)}</div>
+            </li>`;
+        }).join('') + '</ol>'
+        : '<div class="rd-empty">还没有操作记录。</div>';
 
     const remarkText = ev.remark != null ? String(ev.remark) : '';
 
     body.innerHTML = `
-        <section>
-            <div class="flex flex-wrap items-center gap-2 mb-3">
-                ${statusBadge}
-                ${priorityBadge}
-                ${ev.report_type ? reportTypeBadgeHtml(ev.report_type) : ''}
-            </div>
-            <dl class="grid grid-cols-1 gap-3 text-sm">
-                <div>
-                    <dt class="text-[11px] text-gray-400 font-semibold">事件地点</dt>
-                    <dd class="text-gray-800 font-medium mt-0.5 break-all text-base">${escapeHtml(ev.title || '未填写')}</dd>
-                </div>
-                <div>
-                    <dt class="text-[11px] text-gray-400 font-semibold">联系人 / 联系方式</dt>
-                    <dd class="text-gray-800 font-medium mt-0.5 break-all">${escapeHtml(ev.contact || '未填写')}</dd>
-                </div>
-                <div>
-                    <dt class="text-[11px] text-gray-400 font-semibold">详细情况</dt>
-                    <dd class="text-gray-800 mt-0.5 whitespace-pre-wrap leading-relaxed">${escapeHtml(ev.details || '无')}</dd>
-                </div>
-                <div>
-                    <dt class="text-[11px] text-gray-400 font-semibold">备注</dt>
-                    <dd class="text-gray-800 mt-0.5 whitespace-pre-wrap leading-relaxed">${escapeHtml(remarkText || '无')}</dd>
-                </div>
-                <div class="grid grid-cols-2 gap-3 text-[11px] text-gray-500 font-mono">
-                    <div><span class="text-gray-400">创建</span><br>${escapeHtml(formatDate(ev.created_at))}</div>
-                    <div><span class="text-gray-400">完成</span><br>${escapeHtml(ev.completed_at ? formatDate(ev.completed_at) : '—')}</div>
-                </div>
-            </dl>
-        </section>
-        <section>
-            <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 border-b pb-2">关联人员</h4>
-            <div>${personnelHtml}</div>
-        </section>
-        <section>
-            <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3 border-b pb-2">操作时间线</h4>
-            <div class="relative">${timelineHtml}</div>
-        </section>
+        <div class="rd-tags">${statusBadge}${priorityBadgeHtml(ev.priority)}${ev.report_type ? reportTypeBadgeHtml(ev.report_type) : ''}</div>
+        <dl class="rd-dl">
+            <dt>事件地点</dt><dd>${escapeHtml(ev.title || '未填写')}</dd>
+            <dt>联系方式</dt><dd>${escapeHtml(ev.contact || '未填写')}</dd>
+            <dt>详细情况</dt><dd>${escapeHtml(ev.details || '无')}</dd>
+            <dt>备注</dt><dd>${escapeHtml(remarkText || '无')}</dd>
+            <dt>创建时间</dt><dd class="is-mono">${escapeHtml(formatDate(ev.created_at))}</dd>
+            <dt>完成时间</dt><dd class="is-mono">${escapeHtml(ev.completed_at ? formatDate(ev.completed_at) : '—')}</dd>
+        </dl>
+        <h4 class="rd-sub">关联人员</h4>
+        <div class="rd-people">${personnelHtml}</div>
+        <h4 class="rd-sub">操作时间线</h4>
+        ${timelineHtml}
     `;
 }
 
 function statusClass(status) {
-    if (status === 1) return 'dw-status-standby';
-    if (status === 2) return 'dw-status-off';
-    if (status === 3) return 'dw-status-busy';
-    if (status === 4) return 'dw-status-scene';
-    if (status === 5) return 'dw-status-emergency';
-    return 'dw-status-off';
+    if (status === 1) return 'is-standby';
+    if (status === 3) return 'is-busy';
+    if (status === 4) return 'is-scene';
+    if (status === 5) return 'is-emergency';
+    return 'is-off';
 }
 
 function renderDashboard(users, events) {
@@ -683,27 +643,27 @@ function renderDashboard(users, events) {
     if (!personnelListEl) return;
 
     if (!sortedUsers.length) {
-        personnelListEl.innerHTML = '<div class="dw-empty">当前分区暂无人员</div>';
+        personnelListEl.innerHTML = '<div class="rd-empty">这个分区现在没有在线人员。</div>';
     } else {
         personnelListEl.innerHTML = sortedUsers.map((u) => {
             let eventInfo = '';
             if ((u.status === 3 || u.status === 4) && u.event_title) {
-                eventInfo = `<div class="dw-person-event">响应：${escapeHtml(u.event_title)}</div>`;
+                eventInfo = `<div class="rd-person-event">响应：${escapeHtml(u.event_title)}</div>`;
             } else if (u.pending_event_id && u.pending_event_title) {
-                eventInfo = `<div class="dw-person-event is-pending">待确认：${escapeHtml(u.pending_event_title)}</div>`;
+                eventInfo = `<div class="rd-person-event is-pending">待确认：${escapeHtml(u.pending_event_title)}</div>`;
             }
             const displayName = personDisplayName(u);
             const agencyLabel = String(u.agency || '').trim();
             const st = STATUS_TEXT[u.status] || '未知';
 
             return `
-                <div class="dw-person${u.status === 5 ? ' is-emergency' : ''}">
-                    <div class="min-w-0 flex-1">
-                        <div class="dw-person-name">${escapeHtml(displayName)}</div>
-                        ${agencyLabel ? `<div class="dw-person-meta">${escapeHtml(agencyLabel)}</div>` : ''}
+                <div class="rd-person${u.status === 5 ? ' is-emergency' : ''}">
+                    <div class="rd-person-main">
+                        <div class="rd-person-name">${escapeHtml(displayName)}</div>
+                        ${agencyLabel ? `<div class="rd-person-meta">${escapeHtml(agencyLabel)}</div>` : ''}
                         ${eventInfo}
                     </div>
-                    <div class="dw-status ${statusClass(u.status)}">${escapeHtml(st)}</div>
+                    <span class="rd-status ${statusClass(u.status)}">${escapeHtml(st)}</span>
                 </div>
             `;
         }).join('');
@@ -712,20 +672,17 @@ function renderDashboard(users, events) {
     const eventsListEl = document.getElementById('admin-events-list');
     if (eventsListEl) {
         if (activeEvents.length === 0) {
-            eventsListEl.innerHTML = '<div class="dw-empty">暂无进行中事件</div>';
+            eventsListEl.innerHTML = '<div class="rd-empty">没有进行中的事件。</div>';
         } else {
             const sortedActive = [...activeEvents].sort((a, b) => Number(a.priority || 9) - Number(b.priority || 9));
             eventsListEl.innerHTML = sortedActive.map((ev) => {
                 const reportType = parseReportTypeFromDescription(ev.description || '');
                 return `
-                    <div class="dw-event${reportType ? ' is-report' : ''}" onclick="openEventDetail(${ev.id})" title="查看详情">
-                        <div class="dw-event-title">${escapeHtml(ev.title)}</div>
-                        <div class="dw-event-badges">
-                            ${priorityBadgeHtml(ev.priority)}
-                            ${reportTypeBadgeHtml(reportType)}
-                        </div>
-                        <div class="dw-event-desc">${escapeHtml(ev.description || '无描述')}</div>
-                        <div class="dw-event-time">${formatDate(ev.created_at)}</div>
+                    <div class="rd-event is-p${Number(ev.priority) === 1 ? 1 : (Number(ev.priority) === 2 ? 2 : 3)}" data-open-event="${ev.id}" title="查看详情" role="button" tabindex="0">
+                        <div class="rd-event-title">${escapeHtml(ev.title)}</div>
+                        <div class="rd-event-time">${formatDate(ev.created_at)}</div>
+                        <div class="rd-event-badges">${priorityBadgeHtml(ev.priority)}${reportTypeBadgeHtml(reportType)}</div>
+                        <div class="rd-event-desc">${escapeHtml(ev.description || '没有填写描述')}</div>
                     </div>
                 `;
             }).join('');
@@ -735,14 +692,29 @@ function renderDashboard(users, events) {
     const completedListEl = document.getElementById('admin-completed-events-list');
     if (completedListEl) {
         if (completedEvents.length === 0) {
-            completedListEl.innerHTML = '<div class="dw-empty">暂无已完成</div>';
+            completedListEl.innerHTML = '<div class="rd-empty">还没有已完成的事件。</div>';
         } else {
             completedListEl.innerHTML = completedEvents.map((ev) => `
-                <div class="dw-event is-done" onclick="openEventDetail(${ev.id})" title="查看详情">
-                    <div class="dw-event-title">${escapeHtml(ev.title)}</div>
-                    <div class="dw-event-time">完成 ${formatClockTime(ev.completed_at)}</div>
+                <div class="rd-event is-done" data-open-event="${ev.id}" title="查看详情" role="button" tabindex="0">
+                    <div class="rd-event-title">${escapeHtml(ev.title)}</div>
+                    <div class="rd-event-time">完成 ${formatClockTime(ev.completed_at)}</div>
                 </div>
             `).join('');
         }
     }
 }
+
+document.addEventListener('click', function (e) {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    const card = target.closest('[data-open-event]');
+    if (card) openEventDetail(Number(card.getAttribute('data-open-event')));
+});
+
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target && e.target.closest ? e.target.closest('[data-open-event]') : null;
+    if (!card) return;
+    e.preventDefault();
+    openEventDetail(Number(card.getAttribute('data-open-event')));
+});

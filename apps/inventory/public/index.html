@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>库存与装备</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+<link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+<link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+<link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+<link rel="stylesheet" href="inventory.css?v=c1207234428">
+</head>
+<body class="work-app inv-app" data-page="inventory" data-brand-title-suffix>
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">库存与装备</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="inv-user" class="workbar-link"></span>
+        </div>
+    </div>
+</header>
+<main class="inv-page" id="inv-main">
+    <aside class="inv-side work-panel" id="inv-side" aria-label="组织归属">
+        <h2 class="work-panel-title inv-side-title">
+            <button type="button" class="inv-side-toggle" id="inv-side-toggle" aria-expanded="false" aria-controls="inv-side-body">
+                <span class="inv-side-label">组织归属</span>
+                <span class="inv-side-current" id="inv-side-current"></span>
+            </button>
+        </h2>
+        <div class="inv-side-body" id="inv-side-body">
+            <div class="inv-tree-tools">
+                <label class="inv-sr" for="inv-tree-search">搜索归属</label>
+                <input id="inv-tree-search" class="work-field" type="search" autocomplete="off" placeholder="搜分局、站点、成员">
+                <button id="inv-tree-search-clear" class="work-button small" type="button">清除</button>
+            </div>
+            <div id="inv-tree" class="inv-tree"></div>
+        </div>
+    </aside>
+    <section id="inv-detail" class="inv-detail" aria-label="物资详情">
+        <p class="inv-empty inv-empty-page">正在读取库存…</p>
+    </section>
+</main>
+<script src="/platform/platform.js?v=20261203a"></script>
+<script src="/platform/theme.js?v=c1207234428"></script>
+<script src="/platform/ui.js?v=c1207234428"></script>
+<script src="/platform/feedback.js?v=20261210c"></script>
+<script src="/platform/pagenav.js?v=20261116a"></script>
+<script src="/platform/branding.js?v=20261222a"></script>
+<script src="inventory.js?v=c1207234428"></script>
+</body>
+</html>

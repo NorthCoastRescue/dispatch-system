@@ -73,8 +73,8 @@ html[data-theme="light"] {
     --rms-border-soft: #d5dde6;
     --rms-text: #2c3a4a;
     --rms-text-2: #526070;
-    --rms-muted: #6a7a8a;
-    --rms-muted-2: #8796a6;
+    --rms-muted: #55657a;
+    --rms-muted-2: #5f6f85;
     --rms-blue: #0056b3;
     --rms-blue-2: #0a6fd4;
     --rms-accent: #0056b3;
@@ -117,6 +117,7 @@ html[data-theme="light"] {
     align-items: center;
     gap: 0.35rem;
     padding: 0.35rem 0.7rem;
+    min-height: 34px;
     border: 1px solid var(--rms-toolbar-border, rgba(255,255,255,0.22));
     background: var(--rms-toolbar-bg, rgba(255,255,255,0.1));
     color: var(--rms-toolbar-text, #fff);
@@ -131,17 +132,17 @@ html[data-theme="light"] {
     filter: brightness(1.04);
 }
 .rms-theme-toggle-ico {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 50%;
-    border: 1.5px solid currentColor;
-    background: currentColor;
-    opacity: 0.85;
-    box-shadow: inset -0.28rem 0 0 0 var(--rms-header, #0056b3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    opacity: 0.92;
 }
-html[data-theme="light"] .rms-theme-toggle-ico {
-    background: transparent;
-    box-shadow: inset -0.28rem 0 0 0 currentColor;
+.rms-theme-toggle-ico svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 /* display：主题按钮与账号按钮同尺寸 */
@@ -157,8 +158,8 @@ body.display-wall .rms-theme-toggle {
     box-sizing: border-box;
 }
 body.display-wall .rms-theme-toggle-ico {
-    width: 0.65rem;
-    height: 0.65rem;
+    width: 14px;
+    height: 14px;
 }
 
 /* ========== dispatch 跟随主题 ========== */
@@ -211,6 +212,16 @@ html[data-theme] body.dispatch-console .dc-row .dc-name { color: var(--rms-text)
 html[data-theme] body.dispatch-console .dc-row .dc-meta { color: var(--rms-muted); }
 html[data-theme] body.dispatch-console .dc-row .dc-desc { color: var(--rms-text-2); }
 html[data-theme] body.dispatch-console .dc-row .dc-time { color: var(--rms-muted-2); }
+/* 移动端点击拨号：事件联系方式 */
+html[data-theme] body.dispatch-console .dc-phone-link {
+    color: var(--rms-busy);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+html[data-theme] body.dispatch-console .dc-phone-link:active {
+    opacity: 0.65;
+}
 html[data-theme] body.dispatch-console .dc-empty { color: var(--rms-muted); }
 html[data-theme] body.dispatch-console .dc-status-standby { background: var(--rms-status-standby-bg); color: var(--rms-status-standby-fg); }
 html[data-theme] body.dispatch-console .dc-status-busy { background: var(--rms-status-busy-bg); color: var(--rms-status-busy-fg); }
@@ -234,6 +245,53 @@ html[data-theme] body.dispatch-console #user-dropdown {
     border-color: var(--rms-border);
 }
 html[data-theme] body.dispatch-console #logout-btn { color: var(--rms-danger); }
+html[data-theme] body.dispatch-console [data-theme-menu] .ptn-theme-item { color: var(--rms-text-2); }
+html[data-theme] body.dispatch-console [data-theme-menu] .ptn-theme-item.is-active {
+    color: var(--rms-accent);
+    background: var(--rms-status-busy-bg);
+}
+
+/* 事件行：标题 / 元信息跟随主题，避免浅色下浅字配白底 */
+html[data-theme] body.dispatch-console .dc-event-row {
+    background: var(--rms-panel);
+    border-color: var(--rms-border-soft);
+}
+html[data-theme] body.dispatch-console .dc-event-row:hover { background: var(--rms-hover); }
+html[data-theme] body.dispatch-console .dc-event-row.is-selected {
+    background: var(--rms-status-busy-bg);
+    border-left-color: var(--rms-accent);
+}
+html[data-theme] body.dispatch-console .dc-event-title { color: var(--rms-text); }
+html[data-theme] body.dispatch-console .dc-event-meta-line { color: var(--rms-muted); }
+html[data-theme] body.dispatch-console .dc-event-more {
+    background: var(--rms-panel-2);
+    border-color: var(--rms-border);
+    color: var(--rms-text-2);
+}
+html[data-theme] body.dispatch-console .dc-footer {
+    background: var(--rms-panel);
+    color: var(--rms-muted);
+    border-top-color: var(--rms-border-soft);
+}
+
+/* 浅色顶栏：旧统计条（.dc-stat）文字提高对比度；时钟已改用 --rms-* 令牌，随主题自动适配 */
+html[data-theme="light"] body.dispatch-console .dc-stat .dc-stat-label { color: rgba(255, 255, 255, 0.88); }
+html[data-theme="light"] body.dispatch-console .dc-stat.is-events .dc-stat-value { color: #ffffff; }
+html[data-theme="light"] body.dispatch-console .dc-stat.is-standby .dc-stat-value { color: #eafff2; }
+
+/* 浅色下的事件类型徽标文字加深（Tailwind 默认 700 色对浅底不足 4.5:1） */
+html[data-theme="light"] body.dispatch-console .text-amber-700 { color: #7c2d12; }
+html[data-theme="light"] body.dispatch-console .text-red-700 { color: #991b1b; }
+html[data-theme="light"] body.dispatch-console .text-emerald-700 { color: #065f46; }
+html[data-theme="light"] body.dispatch-console .text-sky-700 { color: #075985; }
+
+/* 已完成事件：浅色下用底色区分，不再整体降透明度（避免文字对比不足） */
+html[data-theme="light"] body.dispatch-console .dc-event-row.is-completed {
+    opacity: 1;
+    background: var(--rms-panel-2);
+}
+/* 账号下拉「当前」标记跟随主题 */
+html[data-theme="light"] body.dispatch-console .ptn-menu-now { color: var(--rms-accent); }
 
 html[data-theme="light"] body.dispatch-console [id^="modal-"] > div,
 html[data-theme="light"] body.dispatch-console #drawer-event-detail aside,
@@ -276,6 +334,16 @@ html[data-theme="light"] body.dispatch-console .bg-\[\#1c2738\],
 html[data-theme="light"] body.dispatch-console .bg-\[\#141c28\] {
     background: var(--rms-panel-2) !important;
     color: var(--rms-text) !important;
+}
+/* 深色主题：事件详情抽屉内的白底卡片改为深色面板，避免浅底浅字看不清 */
+html[data-theme="dark"] body.dispatch-console #drawer-event-detail #ed-body .bg-white,
+html[data-theme="dark"] body.dispatch-console #drawer-event-detail #ed-body .bg-gray-50,
+html[data-theme="dark"] body.dispatch-console #drawer-event-detail #ed-body .bg-gray-100 {
+    background: var(--rms-panel-2) !important;
+}
+html[data-theme="dark"] body.dispatch-console #drawer-event-detail #ed-body .border-gray-100,
+html[data-theme="dark"] body.dispatch-console #drawer-event-detail #ed-body .border-gray-200 {
+    border-color: var(--rms-border) !important;
 }
 html[data-theme="light"] body.dispatch-console .text-\[\#e8eef6\] {
     color: var(--rms-text) !important;
@@ -606,3 +674,60 @@ html[data-theme="light"] body.terminal-moto .ptn-menu-item.is-active {
     color: #000 !important;
     background: #e8f1fb !important;
 }
+
+/* ---- 调度台弹窗统一主题 Token（P2-10） ----
+   dispatch.html 的弹窗使用 Tailwind 硬编码浅色工具类，深色主题下会出现白底黑字、
+   与页面主题割裂。此处只覆盖弹窗内部，不改变布局与事件绑定。 */
+html[data-theme="dark"] [id^="modal-"] .bg-white,
+html[data-theme="dark"] [id^="modal-"] [class*="bg-white"] {
+    background-color: var(--rms-panel) !important;
+    color: var(--rms-text) !important;
+}
+html[data-theme="dark"] [id^="modal-"] .text-gray-800,
+html[data-theme="dark"] [id^="modal-"] .text-gray-700,
+html[data-theme="dark"] [id^="modal-"] .text-gray-900,
+html[data-theme="dark"] [id^="modal-"] .text-slate-800 {
+    color: var(--rms-text) !important;
+}
+html[data-theme="dark"] [id^="modal-"] .text-gray-600,
+html[data-theme="dark"] [id^="modal-"] .text-gray-500 {
+    color: var(--rms-text-2) !important;
+}
+html[data-theme="dark"] [id^="modal-"] .text-gray-400 {
+    color: var(--rms-muted) !important;
+}
+html[data-theme="dark"] [id^="modal-"] .bg-gray-50,
+html[data-theme="dark"] [id^="modal-"] .bg-gray-100 {
+    background-color: var(--rms-panel-2) !important;
+    color: var(--rms-text-2) !important;
+}
+html[data-theme="dark"] [id^="modal-"] .border,
+html[data-theme="dark"] [id^="modal-"] .border-gray-200,
+html[data-theme="dark"] [id^="modal-"] .border-gray-300 {
+    border-color: var(--rms-border) !important;
+}
+html[data-theme="dark"] [id^="modal-"] input,
+html[data-theme="dark"] [id^="modal-"] select,
+html[data-theme="dark"] [id^="modal-"] textarea {
+    background-color: var(--rms-input-bg) !important;
+    border-color: var(--rms-border) !important;
+    color: var(--rms-text) !important;
+}
+html[data-theme="dark"] [id^="modal-"] input::placeholder,
+html[data-theme="dark"] [id^="modal-"] textarea::placeholder {
+    color: var(--rms-muted-2) !important;
+}
+
+/* ---- 亮色：调度台设备面板 / 抽屉 / 模块栏 ---- */
+html[data-theme="light"] body.dispatch-console .dc-dev-batt.is-low,
+html[data-theme="light"] body.dispatch-console .dc-dd-batt-value.is-low { color: #b45309; }
+html[data-theme="light"] body.dispatch-console .dc-dd-batt-value { color: #047857; }
+html[data-theme="light"] body.dispatch-console .dc-dev-dot { background: #15803d; }
+html[data-theme="light"] body.dispatch-console .dc-dev-row.is-offline .dc-dev-dot { background: #64748b; }
+html[data-theme="light"] body.dispatch-console .dc-dev-row.is-low .dc-dev-dot { background: #b45309; }
+html[data-theme="light"] body.dispatch-console .dc-dev-role {
+    background: var(--rms-status-busy-bg);
+    color: var(--rms-status-busy-fg);
+}
+html[data-theme="light"] body.dispatch-console .dc-rail-btn:hover { background: var(--rms-hover); }
+html[data-theme="light"] body.dispatch-console .dc-rail-btn.is-active { color: #fff; }

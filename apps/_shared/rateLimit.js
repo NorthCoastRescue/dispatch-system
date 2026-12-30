@@ -10,8 +10,15 @@ function configure(opts) {
 
 function clientIp(req) {
     if (trustProxy) {
-        const xf = req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip']);
-        if (xf) return String(xf).split(',')[0].trim();
+        const xf = req.headers && req.headers['x-forwarded-for'];
+        if (xf) {
+            // 取最右侧一跳：反向代理（如 nginx $proxy_add_x_forwarded_for）会把真实对端追加在末尾，
+            // 左侧可能是客户端伪造的值，不能作为限流判定的来源 IP。
+            const parts = String(xf).split(',').map((s) => s.trim()).filter(Boolean);
+            if (parts.length) return parts[parts.length - 1];
+        }
+        const xr = req.headers && req.headers['x-real-ip'];
+        if (xr) return String(xr).trim();
     }
     return (req.socket && req.socket.remoteAddress) || '0.0.0.0';
 }
@@ -76,15 +83,27 @@ function createLimiter({ windowMs, max }) {
 
 const loginIp = createLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
 const loginUser = createLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+const reauthUser = createLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
 const publicReport = createLimiter({ windowMs: 10 * 60 * 1000, max: 12 });
 const searchGet = createLimiter({ windowMs: 60 * 1000, max: 40 });
 const certGet = createLimiter({ windowMs: 60 * 1000, max: 90 });
+/** 公众证件查询：按来源 IP 与证件凭证双维度限流，防止批量扫描 */
+const cardViewIp = createLimiter({ windowMs: 60 * 1000, max: 30 });
+const cardViewToken = createLimiter({ windowMs: 60 * 1000, max: 10 });
+
+/**
+ * 登录失败按「IP + 用户名」计数：避免攻击者仅凭用户名就把受害者账号全局锁死。
+ */
+function loginUserKey(req, username) {
+    const ip = clientIp(req);
+    const u = String(username || '').trim().toLowerCase() || '-';
+    return 'u:' + ip + '|' + u;
+}
 
 function loginGate(req, username) {
     const ip = clientIp(req);
-    const u = String(username || '').trim().toLowerCase() || '-';
     const a = loginIp.isBlocked('ip:' + ip);
-    const b = loginUser.isBlocked('u:' + u);
+    const b = loginUser.isBlocked(loginUserKey(req, username));
     if (a.blocked || b.blocked) {
         return { ok: false, retryAfter: Math.max(a.retryAfter, b.retryAfter) };
     }
@@ -92,17 +111,31 @@ function loginGate(req, username) {
 }
 
 function loginFail(req, username) {
-    const ip = clientIp(req);
-    const u = String(username || '').trim().toLowerCase() || '-';
-    loginIp.fail('ip:' + ip);
-    loginUser.fail('u:' + u);
+    loginIp.fail('ip:' + clientIp(req));
+    loginUser.fail(loginUserKey(req, username));
 }
 
 function loginOk(req, username) {
-    const ip = clientIp(req);
-    const u = String(username || '').trim().toLowerCase() || '-';
-    loginIp.reset('ip:' + ip);
-    loginUser.reset('u:' + u);
+    loginIp.reset('ip:' + clientIp(req));
+    loginUser.reset(loginUserKey(req, username));
+}
+
+/* ---------- 二次授权（敏感操作）限流 ---------- */
+
+function reauthKey(req, uid) {
+    return 'r:' + clientIp(req) + '|' + (uid == null ? '-' : String(uid));
+}
+
+function reauthGate(req, uid) {
+    return reauthUser.isBlocked(reauthKey(req, uid));
+}
+
+function reauthFail(req, uid) {
+    return reauthUser.fail(reauthKey(req, uid));
+}
+
+function reauthOk(req, uid) {
+    reauthUser.reset(reauthKey(req, uid));
 }
 
 module.exports = {
@@ -112,7 +145,12 @@ module.exports = {
     loginGate,
     loginFail,
     loginOk,
+    reauthGate,
+    reauthFail,
+    reauthOk,
     publicReport,
     searchGet,
-    certGet
+    certGet,
+    cardViewIp,
+    cardViewToken
 };

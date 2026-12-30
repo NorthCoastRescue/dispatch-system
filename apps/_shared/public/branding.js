@@ -1,11 +1,14 @@
 /**
- * 读取 /api/system-settings，填充：
+ * 读取 /api/runtime-config，填充：
  * - [data-brand="字段名"] 文本（优先 branding，其次 rms）
  * - [data-brand-href="字段名"] 链接
  * - [data-brand-show="字段名"] 按 1/0 显示或隐藏
  * - [data-brand-title="字段名"] 同步 document.title
+ * - <body data-brand-title-suffix> 在页面标题后追加「 平台名称」，避免各页硬编码品牌
  */
 (function () {
+    var baseTitle = document.title;
+
     function isOn(v) {
         var s = String(v == null ? '' : v).trim().toLowerCase();
         return s === '1' || s === 'true' || s === 'on' || s === 'yes' || s === '打开';
@@ -28,8 +31,13 @@
         if (!branding) return;
         document.querySelectorAll('[data-brand]').forEach(function (el) {
             var key = el.getAttribute('data-brand');
-            if (!key || branding[key] == null) return;
-            el.textContent = branding[key];
+            if (!key) return;
+            var value = branding[key];
+            if ((value == null || String(value).trim() === '') && el.hasAttribute('data-brand-fallback')) {
+                value = branding[el.getAttribute('data-brand-fallback')];
+            }
+            if (value == null || String(value).trim() === '') return;
+            el.textContent = value;
         });
         document.querySelectorAll('[data-brand-href]').forEach(function (el) {
             var key = el.getAttribute('data-brand-href');
@@ -48,10 +56,14 @@
             if (!key || branding[key] == null || branding[key] === '') return;
             document.title = String(branding[key]);
         });
+        if (document.body && document.body.hasAttribute('data-brand-title-suffix')) {
+            var suffix = String(branding.platform_short_name || branding.internal_platform_name || '').trim();
+            if (suffix) document.title = baseTitle + ' ' + suffix;
+        }
     }
 
     function load() {
-        fetch('/api/system-settings', { credentials: 'same-origin' })
+        fetch('/api/runtime-config', { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (!data || !data.success || !data.settings) return;
