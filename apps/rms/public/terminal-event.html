@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#2d3c4c">
+    <title>事件详情</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/module-pages.css?v=20261230a">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app rms-terminal" data-brand-title-suffix>
+    <header class="workbar module-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a id="te-back" class="workbar-link" href="/rms/index.html" data-pn-back data-pn-fallback="/rms/index.html" title="返回来处">‹ 返回</a>
+                <a class="workbar-mark" href="/dashboard.php">AREON</a>
+                <span class="workbar-section">事件详情</span>
+            </div>
+            <div class="workbar-end">
+                <span data-rms-theme-slot></span><span data-feed-bell></span>
+            </div>
+        </div>
+    </header>
+
+    <main class="rt-main">
+        <section class="work-panel rt-detail-panel" aria-label="事件详情">
+            <div class="work-panel-title">事件详情</div>
+            <div class="rt-status-body">
+                <div class="rt-detail-head">
+                    <h1 id="evd-title" class="rt-detail-title">正在读取…</h1>
+                    <span id="evd-priority" class="rt-prio">优先级</span>
+                </div>
+                <p id="evd-message" class="rt-empty" role="status">正在读取事件详情…</p>
+                <dl id="evd-list" class="rt-dl" hidden>
+                    <dt>事件编号</dt><dd id="evd-id">—</dd>
+                    <dt>状态</dt><dd id="evd-status">—</dd>
+                    <dt>发布时间</dt><dd id="evd-time">—</dd>
+                    <dt id="evd-type-row" hidden>上报类型</dt><dd id="evd-type" hidden></dd>
+                    <dt id="evd-contact-row" hidden>联系方式</dt><dd id="evd-contact" hidden></dd>
+                    <dt>详细情况</dt><dd id="evd-desc">—</dd>
+                    <dt id="evd-remark-row" hidden>备注</dt><dd id="evd-remark" hidden></dd>
+                </dl>
+                <div id="evd-map-panel" class="rt-event-map-wrap" hidden>
+                    <div id="evd-map" class="rt-event-map"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="/platform/pwa/register.js?v=20260926a" defer></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+    <script src="/rms/js/common.js?v=20261230a"></script>
+    <script src="/rms/js/terminal-event.js?v=20261230a" defer></script>
+</body>
+</html>

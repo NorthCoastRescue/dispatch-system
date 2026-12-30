@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+<main class="work-page account-page">
+    <section class="work-panel" aria-labelledby="password-heading">
+        <h1 class="work-panel-title" id="password-heading">修改密码</h1>
+        <div class="account-body">
+            <% if (message) { %><p class="work-message is-success" role="status"><%= message %></p><% } %>
+            <% if (error) { %><p class="work-message is-error" role="alert"><%= error %></p><% } %>
+            <form method="POST" action="/form_pass.php" class="work-form">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <label for="pass-current">当前密码</label>
+                <input class="work-field" id="pass-current" type="password" name="old_password" autocomplete="current-password" required>
+                <label for="pass-new">新密码</label>
+                <p class="work-hint" id="password-rule">8～72 位，须包含大小写字母、数字和符号。</p>
+                <input class="work-field" id="pass-new" type="password" name="new_password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="password-rule" required>
+                <label for="pass-confirm">确认新密码</label>
+                <input class="work-field" id="pass-confirm" type="password" name="confirm_password" minlength="8" maxlength="72" autocomplete="new-password" required>
+                <button class="work-button primary block" type="submit">更新密码</button>
+            </form>
+        </div>
+    </section>
+</main>
+<%- include('partials/footer') %>

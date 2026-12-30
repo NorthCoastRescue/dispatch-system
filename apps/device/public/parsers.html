@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>解析模板</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="device.css?v=20261222a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/branding.js?v=20261222a" defer></script>
+</head>
+<body class="work-app device-page" data-brand-title-suffix>
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">设备管理</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/device/devices.html" data-pn-back data-pn-fallback="/device/devices.html" title="返回设备管理">‹ 返回</a>
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="device-user" class="workbar-link"></span>
+        </div>
+    </div>
+</header>
+
+<main class="work-page parser-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">解析模板</h1>
+            <p class="work-subtitle">声明式 JSON / 串口帧解析与标准化。已发布版本不可原地修改，变更请新建版本；停用模板不会删除历史数据。</p>
+        </div>
+        <div class="dev-inline">
+            <button type="button" class="work-button primary" id="btn-parser-add">新建模板</button>
+        </div>
+    </header>
+
+    <section class="work-panel parser-main">
+        <h2 class="work-panel-title parser-panel-title">模板版本列表<span id="parser-count" class="dev-count">0 个版本</span></h2>
+        <div class="dev-toolbar parser-toolbar">
+            <input id="parser-key-filter" class="work-field dev-search" type="search" placeholder="按模板标识筛选" aria-label="模板标识">
+            <select id="parser-status-filter" class="work-field dev-filter" aria-label="按状态筛选">
+                <option value="">全部状态</option>
+                <option value="draft">草稿</option>
+                <option value="active">已发布</option>
+                <option value="disabled">已停用</option>
+            </select>
+            <span class="dev-spacer"></span>
+            <button type="button" class="work-button" id="btn-parser-refresh">刷新</button>
+        </div>
+        <div id="parser-empty" class="dev-empty"><span id="parser-empty-text">正在读取解析模板…</span> <button type="button" class="work-button small" id="parser-retry" hidden>重试</button></div>
+        <div class="work-table-wrap">
+            <table class="work-table dev-table" id="parser-table" hidden>
+                <thead>
+                <tr>
+                    <th>模板标识</th>
+                    <th>版本</th>
+                    <th>名称</th>
+                    <th>组织范围</th>
+                    <th>状态</th>
+                    <th>更新时间</th>
+                    <th class="dev-actions-col">操作</th>
+                </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="dev-pager" id="parser-pager" hidden>
+            <button type="button" class="work-button small" id="btn-parser-prev">上一页</button>
+            <span id="parser-page-info"></span>
+            <button type="button" class="work-button small" id="btn-parser-next">下一页</button>
+        </div>
+    </section>
+</main>
+
+<div class="work-modal" id="parser-edit-modal" hidden>
+    <div class="work-modal-box parser-edit-box">
+        <h3 class="work-modal-title" id="parser-edit-title">新建解析模板</h3>
+        <form id="parser-form" class="work-modal-body work-form" novalidate>
+            <div class="field-grid">
+                <div class="field">
+                    <label for="parser-key">模板标识 <span class="req">*</span></label>
+                    <input class="work-field" id="parser-key" maxlength="64" required placeholder="例如 env_sensor_v1">
+                </div>
+                <div class="field">
+                    <label for="parser-name">名称 <span class="req">*</span></label>
+                    <input class="work-field" id="parser-name" maxlength="128" required>
+                </div>
+            </div>
+            <div class="field">
+                <label for="parser-desc">说明</label>
+                <input class="work-field" id="parser-desc" maxlength="255">
+            </div>
+            <div class="field">
+                <label for="parser-format">模板格式</label>
+                <select class="work-field" id="parser-format">
+                    <option value="json">JSON（JSON 输入校验与字段映射）</option>
+                    <option value="serial">串口帧（声明式分帧/偏移/字节序/校验）</option>
+                    <option value="nmea">NMEA 0183（GGA/RMC/GSA/GSV 校验与字段提取）</option>
+                </select>
+            </div>
+            <div class="field parser-autodetect-box" id="parser-autodetect-box">
+                <label for="parser-autodetect-raw">自动字段识别辅助（仅 JSON 模板）</label>
+                <textarea class="work-field dev-json" id="parser-autodetect-raw" rows="5" spellcheck="false" placeholder='粘贴一段设备原始 JSON，例如：{"ts":"2026-12-28T10:00:00","lat":31.2304,"lng":121.4737,"temp":26.5}'></textarea>
+                <div class="dev-inline parser-autodetect-actions">
+                    <button type="button" class="work-button small" id="btn-parser-autodetect">提取字段并给出建议</button>
+                    <span class="dev-note-inline">系统只给出字段路径、类型与映射建议，不会自动发布模板；请管理员逐项确认字段、单位与时间格式后保存草稿并试解析。</span>
+                </div>
+                <p class="dev-form-msg" id="parser-autodetect-msg" role="status"></p>
+                <div id="parser-autodetect-result"></div>
+            </div>
+            <div class="field-grid dev-org-grid">
+                <div class="field">
+                    <label for="parser-branch">分局</label>
+                    <select class="work-field" id="parser-branch"></select>
+                </div>
+                <div class="field">
+                    <label for="parser-site">站点</label>
+                    <select class="work-field" id="parser-site"></select>
+                </div>
+                <div class="field">
+                    <label for="parser-agency">单位</label>
+                    <select class="work-field" id="parser-agency"></select>
+                </div>
+            </div>
+            <div class="parser-json-grid">
+                <div class="field">
+                    <label for="parser-schema">输入结构校验 schema_json <span class="req">*</span></label>
+                    <textarea class="work-field dev-json" id="parser-schema" rows="12" spellcheck="false" required></textarea>
+                </div>
+                <div class="field">
+                    <label for="parser-mapping">字段映射 mapping_json <span class="req">*</span></label>
+                    <textarea class="work-field dev-json" id="parser-mapping" rows="12" spellcheck="false" required></textarea>
+                </div>
+            </div>
+            <p class="dev-note">声明式配置仅支持字段偏移/长度/字节序/符号位/校验/分隔符与白名单指标，不执行任何脚本或表达式。JSON 模板保持原有 schema/mapping；串口模板在 schema 中使用 frame/payload_format/checksum/fields，在 mapping 中把字段名映射为指标。指标编码需属于平台白名单（如 temperature、humidity、battery_level、device_status）。</p>
+            <p class="dev-form-msg" id="parser-form-msg" role="status"></p>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="parser-edit-modal">取消</button>
+                <button type="submit" class="work-button primary" id="btn-parser-save">保存草稿</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="work-modal" id="parser-test-modal" hidden>
+    <div class="work-modal-box parser-test-box">
+        <h3 class="work-modal-title" id="parser-test-title">试解析</h3>
+        <div class="work-modal-body work-form">
+            <div class="field">
+                <label for="parser-test-raw" id="parser-test-label">待解析 JSON 消息</label>
+                <textarea class="work-field dev-json" id="parser-test-raw" rows="10" spellcheck="false"></textarea>
+            </div>
+            <div class="field" id="parser-test-encoding-wrap" hidden>
+                <label for="parser-test-encoding">串口帧输入格式</label>
+                <select class="work-field" id="parser-test-encoding">
+                    <option value="auto">自动识别（十六进制/文本）</option>
+                    <option value="hex">十六进制</option>
+                    <option value="text">文本</option>
+                </select>
+            </div>
+            <p class="dev-form-msg" id="parser-test-msg" role="status"></p>
+            <div id="parser-test-result"></div>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="parser-test-modal">关闭</button>
+                <button type="button" class="work-button primary" id="btn-parser-test-run">执行试解析</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="parsers.js?v=20261228a"></script>
+</body>
+</html>

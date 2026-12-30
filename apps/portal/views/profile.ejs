@@ -1,0 +1,17 @@
+<%- include('partials/header') %>
+<main class="work-page directory-page">
+    <header class="work-page-header"><h1 class="work-title">人员档案</h1></header>
+    <% if (typeof error !== 'undefined' && error) { %>
+        <p class="work-message is-error" role="alert"><%= error %></p>
+    <% } else if (member) { %>
+        <%- include('partials/member_profile') %>
+    <% } else { %>
+        <p class="work-message">用手机扫描实体证件上的二维码即可打开对应档案。</p>
+    <% } %>
+    <% if (typeof foundLink !== 'undefined' && foundLink) { %>
+        <div class="found-wrap">
+            <a class="work-button" href="<%= foundLink.url %>" target="_blank" rel="noopener noreferrer"><%= foundLink.label %></a>
+        </div>
+    <% } %>
+</main>
+<%- include('partials/footer') %>

@@ -1,0 +1,24 @@
+#!/bin/sh
+set -e
+
+# 运行用户：后台服务使用独立系统用户，并加入 dialout 以访问串口设备
+if ! getent group areon-serial >/dev/null 2>&1; then
+  groupadd --system areon-serial
+fi
+if ! id -u areon-serial >/dev/null 2>&1; then
+  useradd --system --gid areon-serial --home-dir /var/lib/areon-serial-client \
+    --shell /usr/sbin/nologin areon-serial
+fi
+if getent group dialout >/dev/null 2>&1; then
+  usermod -aG dialout areon-serial || true
+fi
+mkdir -p /var/lib/areon-serial-client/logs /var/lib/areon-serial-client/queue
+chown -R areon-serial:areon-serial /var/lib/areon-serial-client
+chmod 750 /var/lib/areon-serial-client
+# 升级时保留 config.json、credential.token、queue 未补传缓存与 logs
+
+systemctl daemon-reload || true
+systemctl enable areon-serial-client.service || true
+systemctl restart areon-serial-client.service || true
+
+exit 0

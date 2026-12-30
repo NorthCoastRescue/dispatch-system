@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地图配置</title>
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="admin-ui.css?v=c1207234428">
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <meta name="theme-color" content="#2d3c4c">
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/branding.js?v=20261222a" defer></script>
+</head>
+<body class="work-app rtls-page maps-page" data-brand-title-suffix>
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">地图配置</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <a class="workbar-link is-optional" href="/device/devices.html">设备管理</a>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="rtls-user" class="workbar-link rtls-user"></span>
+        </div>
+    </div>
+</header>
+
+<main class="work-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">地图配置</h1>
+        </div>
+        <button type="button" class="work-button" id="btn-refresh">刷新</button>
+    </header>
+
+    <div class="ms-layout">
+        <nav class="ms-steps" id="main-tabs" aria-label="配置步骤">
+            <div class="ms-steps-group">配置步骤</div>
+            <button type="button" class="ms-step active" data-main="buildings"><span class="ms-step-no">1</span><span class="ms-step-text">建筑<small id="step-sum-buildings"></small></span></button>
+            <button type="button" class="ms-step" data-main="floors"><span class="ms-step-no">2</span><span class="ms-step-text">楼层与平面图<small id="step-sum-floors"></small></span></button>
+            <button type="button" class="ms-step" data-main="markers"><span class="ms-step-no">3</span><span class="ms-step-text">标记与区域<small id="step-sum-markers"></small></span></button>
+            <button type="button" class="ms-step" data-main="qr"><span class="ms-step-no">4</span><span class="ms-step-text">二维码<small id="step-sum-qr"></small></span></button>
+            <div class="ms-steps-group">其他</div>
+            <button type="button" class="ms-step is-plain" data-main="kml"><span class="ms-step-text">KML 轨迹<small id="step-sum-kml"></small></span></button>
+        </nav>
+
+        <div class="ms-main">
+            <section class="ms-pane" data-main-panel="buildings">
+                <div class="ms-step-title">
+                    <h2>1. 建筑</h2>
+                </div>
+                <div class="ms-bld-layout">
+                    <section class="work-panel rt-panel">
+                        <h3 class="work-panel-title rt-panel-head">建筑 <button type="button" class="work-button small primary" id="btn-add-building">新增建筑</button></h3>
+                        <div id="building-tabs" class="ms-blist"></div>
+                    </section>
+                    <section class="work-panel rt-panel">
+                        <h3 class="work-panel-title" id="building-title">建筑信息</h3>
+                        <form id="building-form" class="rt-panel-body" novalidate>
+                            <input type="hidden" id="bld-id">
+                            <div class="field-grid">
+                                <div class="field">
+                                    <label for="bld-name">建筑名称 <span class="req">*</span></label>
+                                    <input type="text" id="bld-name" class="work-field" maxlength="128" placeholder="如：国际会展中心" required>
+                                </div>
+                                <div class="field">
+                                    <label for="bld-code">建筑编号</label>
+                                    <input type="text" id="bld-code" class="work-field" maxlength="32" placeholder="留空自动生成">
+                                </div>
+                                <div class="field">
+                                    <label for="bld-address">地址</label>
+                                    <input type="text" id="bld-address" class="work-field" maxlength="255" placeholder="选填">
+                                </div>
+                                <div class="field">
+                                    <label for="bld-enabled">状态</label>
+                                    <select id="bld-enabled" class="work-field">
+                                        <option value="1">启用</option>
+                                        <option value="0">停用</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <details class="ms-extra">
+                                <summary>备注与经纬度</summary>
+                                <div class="field">
+                                    <label for="bld-remark">备注</label>
+                                    <input type="text" id="bld-remark" class="work-field" maxlength="500" placeholder="如出入口说明、现场联系人">
+                                </div>
+                                <div class="field-grid">
+                                    <div class="field">
+                                        <label for="bld-lat">纬度</label>
+                                        <input type="number" id="bld-lat" class="work-field" step="0.000001" placeholder="在地图上选点">
+                                    </div>
+                                    <div class="field">
+                                        <label for="bld-lng">经度</label>
+                                        <input type="number" id="bld-lng" class="work-field" step="0.000001" placeholder="在地图上选点">
+                                    </div>
+                                </div>
+                            </details>
+                            <div class="form-actions">
+                                <button type="submit" class="work-button primary" id="btn-save-building">保存建筑</button>
+                                <button type="button" class="work-button" id="btn-open-building-map">在地图上选点</button>
+                                <span class="spacer"></span>
+                                <button type="button" class="work-button danger" id="btn-del-building" hidden>删除建筑</button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+                <div class="ms-next"><button type="button" class="work-button" data-goto="floors">下一步：楼层与平面图</button></div>
+            </section>
+
+            <section class="ms-pane" data-main-panel="floors" hidden>
+                <div class="ms-step-title">
+                    <h2>2. 楼层与平面图</h2>
+                </div>
+                <div class="ms-context" data-ctx>
+                    <label>建筑 <select class="work-field" data-ctx-building aria-label="当前建筑"></select></label>
+                </div>
+                <section class="work-panel rt-panel">
+                    <h3 class="work-panel-title">楼层</h3>
+                    <form id="floor-form" class="ms-floor-form" novalidate hidden>
+                        <input type="hidden" id="floor-id">
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="floor-code">楼层编号 <span class="req">*</span></label>
+                                <input type="text" id="floor-code" class="work-field" maxlength="32" placeholder="如 F1、2F、B1" required>
+                            </div>
+                            <div class="field">
+                                <label for="floor-name">楼层名称 <span class="req">*</span></label>
+                                <input type="text" id="floor-name" class="work-field" maxlength="64" placeholder="如 一层、观众席" required>
+                            </div>
+                            <div class="field is-narrow">
+                                <label for="floor-level">层数</label>
+                                <input type="number" id="floor-level" class="work-field" step="1" value="1">
+                            </div>
+                            <button type="submit" class="work-button primary" id="btn-save-floor">添加楼层</button>
+                            <button type="button" class="work-button" id="btn-cancel-floor" hidden>取消编辑</button>
+                        </div>
+                    </form>
+                    <div id="floor-empty" class="rt-empty">正在读取…</div>
+                    <div class="work-table-wrap">
+                        <table class="work-table rt-table" id="floor-table" hidden>
+                            <thead>
+                                <tr>
+                                    <th>编号</th>
+                                    <th>名称</th>
+                                    <th>层数</th>
+                                    <th>平面图</th>
+                                    <th class="col-actions">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="work-panel rt-panel" id="floor-config" hidden>
+                    <h3 class="work-panel-title" id="floor-title">平面图</h3>
+                    <div class="rt-panel-body">
+                        <div class="ms-plan-upload">
+                            <div class="field">
+                                <label for="plan-file">上传或更换平面图</label>
+                                <input type="file" id="plan-file" accept="image/*,.pdf">
+                            </div>
+                            <button type="button" class="work-button primary" id="btn-upload-plan">上传并设为默认</button>
+                            <button type="button" class="work-button" id="btn-open-plan">查看平面图</button>
+                        </div>
+                        <p id="plan-info" class="ms-plan-info"></p>
+                        <div class="work-table-wrap">
+                            <table class="work-table rt-table" id="plan-table" hidden>
+                                <thead>
+                                    <tr>
+                                        <th>平面图</th>
+                                        <th>尺寸</th>
+                                        <th>版本</th>
+                                        <th>状态</th>
+                                        <th class="col-actions">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                <div class="ms-next"><button type="button" class="work-button" data-goto="markers">下一步：标记与区域</button></div>
+            </section>
+
+            <section class="ms-pane" data-main-panel="markers" hidden>
+                <div class="ms-step-title">
+                    <h2>3. 标记与区域</h2>
+                </div>
+                <div class="ms-scene-switch" id="marker-scene" role="tablist" aria-label="标记场景">
+                    <button type="button" class="is-active" data-marker-scene="indoor" role="tab" aria-selected="true">室内（楼层平面图）</button>
+                    <button type="button" data-marker-scene="outdoor" role="tab" aria-selected="false">室外（地图坐标）</button>
+                </div>
+                <div id="marker-indoor">
+                <div class="ms-context" data-ctx>
+                    <label>建筑 <select class="work-field" data-ctx-building aria-label="当前建筑"></select></label>
+                    <label>楼层 <select class="work-field" id="ctx-floor" aria-label="当前楼层"></select></label>
+                </div>
+                <div id="markers-need-floor" class="rt-empty is-boxed" hidden></div>
+                <div class="ms-split" id="marker-workspace">
+                    <section class="work-panel ms-map-panel">
+                        <div id="plan-preview" class="ms-map"></div>
+                        <div class="ms-map-foot">
+                            <span id="plan-preview-hint"></span>
+                        </div>
+                    </section>
+                    <section class="work-panel ms-side">
+                        <div class="ms-tabs" id="floor-subtabs">
+                            <button type="button" class="ms-tab active" data-sub="marker">标记 <span id="marker-count" class="hint"></span></button>
+                            <button type="button" class="ms-tab" data-sub="zone">区域 <span id="zone-count" class="hint"></span></button>
+                        </div>
+
+                        <div data-sub-panel="marker">
+                            <form id="marker-form" class="ms-side-form" novalidate>
+                                <input type="hidden" id="marker-id">
+                                <div class="field">
+                                    <label for="marker-name">标记名称 <span class="req">*</span></label>
+                                    <input type="text" id="marker-name" class="work-field" maxlength="128" placeholder="如：东侧 AED" required>
+                                </div>
+                                <div class="field">
+                                    <label for="marker-category">分类</label>
+                                    <select id="marker-category" class="work-field"></select>
+                                </div>
+                                <div class="field">
+                                    <label for="marker-desc">说明</label>
+                                    <input type="text" id="marker-desc" class="work-field" maxlength="255" placeholder="选填">
+                                </div>
+                                <div class="field">
+                                    <label for="marker-x">位置</label>
+                                    <div class="ms-coords">
+                                        <input type="number" id="marker-x" class="work-field" step="0.0001" readonly placeholder="x" aria-label="x">
+                                        <input type="number" id="marker-y" class="work-field" step="0.0001" readonly placeholder="y" aria-label="y">
+                                        <button type="button" class="work-button" id="btn-pick-marker">放大选点</button>
+                                    </div>
+                                </div>
+                                <div class="form-actions">
+                                    <button type="submit" class="work-button primary" id="btn-save-marker">保存标记</button>
+                                    <button type="button" class="work-button" id="btn-cancel-marker" hidden>取消</button>
+                                </div>
+                            </form>
+                            <div class="ms-side-list">
+                                <div id="marker-empty" class="rt-empty">这一层还没有标记。</div>
+                                <table class="work-table rt-table" id="marker-table" hidden>
+                                    <thead>
+                                        <tr>
+                                            <th>标记</th>
+                                            <th class="col-actions">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div data-sub-panel="zone" hidden>
+                            <form id="zone-form" class="ms-side-form" novalidate>
+                                <input type="hidden" id="zone-id">
+                                <div class="field">
+                                    <label for="zone-name">区域名称 <span class="req">*</span></label>
+                                    <input type="text" id="zone-name" class="work-field" maxlength="128" placeholder="如：医疗处置区" required>
+                                </div>
+                                <div class="field">
+                                    <label for="zone-type">类型</label>
+                                    <select id="zone-type" class="work-field">
+                                        <option value="room">房间</option>
+                                        <option value="corridor">走廊</option>
+                                        <option value="seating">座席区</option>
+                                        <option value="medical">医疗区</option>
+                                        <option value="equipment">设备区</option>
+                                        <option value="entrance">出入口</option>
+                                        <option value="danger">危险区</option>
+                                        <option value="custom">自定义</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="zone-desc">说明</label>
+                                    <input type="text" id="zone-desc" class="work-field" maxlength="255" placeholder="选填">
+                                </div>
+                                <div class="field">
+                                    <label for="zone-points">轮廓</label>
+                                    <div class="field-pair">
+                                        <input type="text" id="zone-points" class="work-field" readonly placeholder="还没有绘制">
+                                        <button type="button" class="work-button" id="btn-draw-zone">绘制轮廓</button>
+                                    </div>
+                                </div>
+                                <div class="form-actions">
+                                    <button type="submit" class="work-button primary" id="btn-save-zone">保存区域</button>
+                                    <button type="button" class="work-button" id="btn-cancel-zone" hidden>取消</button>
+                                </div>
+                            </form>
+                            <div class="ms-side-list">
+                                <div id="zone-empty" class="rt-empty">这一层还没有区域。</div>
+                                <table class="work-table rt-table" id="zone-table" hidden>
+                                    <thead>
+                                        <tr>
+                                            <th>区域</th>
+                                            <th class="col-actions">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                </div>
+                <section class="work-panel rt-panel" id="marker-outdoor" hidden>
+                    <h3 class="work-panel-title">室外标记</h3>
+                    <div class="rt-panel-body">
+                        <form id="outdoor-marker-form" class="ms-side-form" novalidate>
+                            <input type="hidden" id="om-id">
+                            <div class="field">
+                                <label for="om-name">标记名称 <span class="req">*</span></label>
+                                <input type="text" id="om-name" class="work-field" maxlength="128" placeholder="如：东侧入口医疗点" required>
+                            </div>
+                            <div class="field">
+                                <label for="om-category">分类</label>
+                                <select id="om-category" class="work-field"></select>
+                            </div>
+                            <div class="field">
+                                <label for="om-desc">说明</label>
+                                <input type="text" id="om-desc" class="work-field" maxlength="255" placeholder="选填">
+                            </div>
+                            <div class="field-grid">
+                                <div class="field">
+                                    <label for="om-lat">纬度</label>
+                                    <input type="number" id="om-lat" class="work-field" step="0.000001" placeholder="如 38.914000">
+                                </div>
+                                <div class="field">
+                                    <label for="om-lng">经度</label>
+                                    <input type="number" id="om-lng" class="work-field" step="0.000001" placeholder="如 121.615000">
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="button" class="work-button" id="btn-pick-om-map">在地图上选点</button>
+                                <button type="submit" class="work-button primary" id="btn-save-om">保存室外标记</button>
+                                <button type="button" class="work-button" id="btn-cancel-om" hidden>取消</button>
+                            </div>
+                        </form>
+                        <div id="outdoor-marker-empty" class="rt-empty">还没有室外标记。</div>
+                        <div class="work-table-wrap">
+                            <table class="work-table rt-table" id="outdoor-marker-table" hidden>
+                                <thead><tr><th>标记</th><th class="col-actions">操作</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                <div class="ms-next"><button type="button" class="work-button" data-goto="qr">下一步：二维码</button></div>
+            </section>
+
+            <section class="ms-pane" data-main-panel="qr" hidden>
+                <div class="ms-step-title">
+                    <h2>4. 二维码</h2>
+                </div>
+                <section class="work-panel rt-panel">
+                    <div class="rt-toolbar">
+                        <input type="search" id="qr-search" class="work-field rt-search" placeholder="按名称或备注筛选" aria-label="筛选二维码">
+                        <span class="spacer"></span>
+                        <button type="button" class="work-button" id="btn-qr-batch-download" title="打包下载勾选的二维码图片">批量下载</button>
+                        <button type="button" class="work-button primary" id="btn-new-qr">生成二维码</button>
+                    </div>
+                    <div id="qr-empty" class="rt-empty">正在读取…</div>
+                    <div class="work-table-wrap">
+                        <table class="work-table rt-table ms-qr-table" id="qr-table" hidden>
+                            <thead>
+                                <tr>
+                                    <th class="ms-check"><input type="checkbox" id="qr-check-all" aria-label="全选二维码"></th>
+                                    <th>二维码</th>
+                                    <th>名称</th>
+                                    <th>关联位置</th>
+                                    <th>上报</th>
+                                    <th>状态</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+            </section>
+
+            <section class="ms-pane" data-main-panel="kml" hidden>
+                <div class="ms-step-title">
+                    <h2>KML 轨迹</h2>
+                </div>
+                <section class="work-panel rt-panel">
+                    <div class="rt-panel-body ms-kml-upload">
+                        <div class="ms-plan-upload">
+                            <div class="field">
+                                <label for="kml-file">选择 KML 文件（可多选，每个不超过 5 MB）</label>
+                                <input type="file" id="kml-file" accept=".kml,.xml" multiple>
+                            </div>
+                            <button type="button" class="work-button primary" id="btn-upload-kml">上传</button>
+                        </div>
+                    </div>
+                    <div class="rt-toolbar">
+                        <div class="btn-group">
+                            <button type="button" class="work-button small" id="btn-kml-enable-sel">启用选中</button>
+                            <button type="button" class="work-button small" id="btn-kml-disable-sel">停用选中</button>
+                        </div>
+                        <span class="rt-sum" id="kml-enable-hint">已启用 0 条</span>
+                    </div>
+                    <div id="kml-empty" class="rt-empty">正在读取…</div>
+                    <div class="work-table-wrap">
+                        <table class="work-table rt-table ms-kml-table" id="kml-table" hidden>
+                            <thead>
+                                <tr>
+                                    <th class="ms-check"><input type="checkbox" id="kml-check-all" aria-label="全选 KML"></th>
+                                    <th>启用</th>
+                                    <th>名称</th>
+                                    <th>大小</th>
+                                    <th>坐标点</th>
+                                    <th>上传人</th>
+                                    <th>上传时间</th>
+                                    <th class="col-actions">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+            </section>
+        </div>
+    </div>
+</main>
+
+<div class="modal-mask work-modal" id="map-modal" hidden>
+    <div class="work-modal-box is-wide">
+        <h3 class="work-modal-title" id="map-modal-title">建筑位置</h3>
+        <div class="work-modal-body">
+            <div id="map-modal-canvas" class="modal-map"></div>
+            <p class="hint" id="map-modal-hint"></p>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-close-map">取消</button>
+            <button type="button" class="work-button primary" id="btn-apply-map">使用这个位置</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-mask work-modal" id="plan-modal" hidden>
+    <div class="work-modal-box is-wide">
+        <h3 class="work-modal-title" id="plan-modal-title">楼层平面图</h3>
+        <div class="work-modal-body">
+            <div id="plan-modal-canvas" class="modal-plan"></div>
+            <p class="hint" id="plan-modal-hint"></p>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-plan-cancel">取消</button>
+            <button type="button" class="work-button primary" id="btn-plan-done" hidden>完成绘制</button>
+            <button type="button" class="work-button" id="btn-close-plan">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-mask work-modal" id="qr-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title" id="qr-modal-title">生成二维码</h3>
+        <div class="work-modal-body">
+            <input type="hidden" id="qr-edit-id">
+            <div class="work-modal-section">
+                <div class="field">
+                    <label for="qr-name">名称 <span class="req">*</span></label>
+                    <input type="text" id="qr-name" class="work-field" maxlength="120" placeholder="如：东侧入口上报点">
+                </div>
+                <div class="field">
+                    <label for="qr-remark">备注</label>
+                    <input type="text" id="qr-remark" class="work-field" maxlength="120" placeholder="选填">
+                </div>
+            </div>
+            <div class="work-modal-section">
+                <p class="work-modal-section-title">位置</p>
+                <div class="field">
+                    <label for="qr-scene">场景</label>
+                    <select id="qr-scene" class="work-field">
+                        <option value="indoor">室内（建筑 / 楼层 / 平面图）</option>
+                        <option value="outdoor">室外（地图坐标）</option>
+                    </select>
+                </div>
+                <div id="qr-indoor-fields">
+                    <div class="field-grid">
+                        <div class="field">
+                            <label for="qr-building">建筑</label>
+                            <select id="qr-building" class="work-field"></select>
+                        </div>
+                        <div class="field">
+                            <label for="qr-floor">楼层</label>
+                            <select id="qr-floor" class="work-field"></select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="qr-point">平面图上的点</label>
+                        <div class="field-pair">
+                            <input type="text" id="qr-point" class="work-field" readonly placeholder="不选就用平面图中心">
+                            <button type="button" class="work-button" id="btn-pick-qr-point">选点</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="qr-outdoor-fields" hidden>
+                    <div class="field-grid">
+                        <div class="field">
+                            <label for="qr-lat">纬度</label>
+                            <input type="number" id="qr-lat" class="work-field" step="0.000001" placeholder="如 38.914000">
+                        </div>
+                        <div class="field">
+                            <label for="qr-lng">经度</label>
+                            <input type="number" id="qr-lng" class="work-field" step="0.000001" placeholder="如 121.615000">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>地图选点</label>
+                        <button type="button" class="work-button" id="btn-pick-qr-map">在地图上选点</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-qr-cancel">取消</button>
+            <button type="button" class="work-button primary" id="btn-qr-save">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-mask work-modal" id="qr-records-modal" hidden>
+    <div class="work-modal-box is-wide">
+        <h3 class="work-modal-title" id="qr-records-title">上报记录</h3>
+        <div class="work-modal-body">
+            <div id="qr-records-list" class="qr-records"></div>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-qr-records-close">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-mask work-modal" id="kml-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title">重命名 KML</h3>
+        <div class="work-modal-body">
+            <input type="hidden" id="kml-edit-id">
+            <div class="field">
+                <label for="kml-new-name">名称</label>
+                <input type="text" id="kml-new-name" class="work-field" maxlength="128">
+            </div>
+        </div>
+        <div class="work-modal-foot">
+            <button type="button" class="work-button" id="btn-kml-cancel">取消</button>
+            <button type="button" class="work-button primary" id="btn-kml-save">保存</button>
+        </div>
+    </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="plan-render.js?v=20261113a"></script>
+<script src="map_settings.js?v=c1207234428" defer></script>
+</body>
+</html>

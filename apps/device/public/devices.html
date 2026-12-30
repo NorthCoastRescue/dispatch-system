@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备管理</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/position-track.css?v=20261228a">
+    <link rel="stylesheet" href="/device/device.css?v=20261229a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/branding.js?v=20261222a" defer></script>
+</head>
+<body class="work-app device-page" data-brand-title-suffix>
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">设备管理</span>
+        </div>
+        <div class="workbar-end">
+            <button type="button" id="dev-detail-back" class="workbar-link" title="返回来处" hidden>‹ 返回</button>
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="device-user" class="workbar-link"></span>
+        </div>
+    </div>
+</header>
+
+<main class="work-page" id="dev-list-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">设备管理</h1>
+            <p class="work-subtitle">设备档案与接入授权</p>
+        </div>
+        <div class="dev-inline">
+            <a class="work-button" href="/device/alarms.html" id="nav-alarms">设备告警</a>
+            <a class="work-button" href="/device/parsers.html" id="nav-parsers" hidden>解析模板</a>
+            <button type="button" class="work-button primary" id="btn-add">登记设备</button>
+        </div>
+    </header>
+
+    <div class="dev-layout">
+        <aside class="work-panel dev-side" id="dev-side" aria-label="设备分类">
+            <h2 class="work-panel-title dev-side-title">
+                <button type="button" class="dev-side-toggle" id="dev-side-toggle" aria-expanded="false" aria-controls="dev-side-body">
+                    <span class="dev-side-label">设备分类</span>
+                    <span class="dev-side-current" id="dev-side-current">全部设备</span>
+                </button>
+            </h2>
+            <div class="dev-side-body" id="dev-side-body">
+                <div class="dev-cats" id="dev-cats" role="group" aria-label="设备分类">
+                    <button type="button" class="dev-cat" data-category="" aria-pressed="true">全部设备<span class="dev-cat-count" data-count="all">—</span></button>
+                    <button type="button" class="dev-cat" data-category="location" aria-pressed="false">定位设备<span class="dev-cat-count" data-count="location">—</span></button>
+                    <button type="button" class="dev-cat" data-category="av" aria-pressed="false">音视频设备<span class="dev-cat-count" data-count="av">—</span></button>
+                    <button type="button" class="dev-cat" data-category="sensor_button" aria-pressed="false">传感器与按钮<span class="dev-cat-count" data-count="sensor_button">—</span></button>
+                    <button type="button" class="dev-cat" data-category="other" aria-pressed="false">其他<span class="dev-cat-count" data-count="other">—</span></button>
+                </div>
+            </div>
+        </aside>
+
+        <section class="work-panel dev-main">
+            <h2 class="work-panel-title dev-panel-title">设备列表<span id="dev-count" class="dev-count">0 台</span></h2>
+            <div class="dev-toolbar">
+                <input id="dev-search" class="work-field dev-search" type="search" placeholder="搜索设备编号、名称或备注" aria-label="搜索设备">
+                <select id="dev-status-filter" class="work-field dev-filter" aria-label="按档案状态筛选">
+                    <option value="">全部状态</option>
+                    <option value="enabled">启用</option>
+                    <option value="disabled">停用</option>
+                </select>
+                <select id="dev-type-filter" class="work-field dev-filter" aria-label="按设备类型筛选">
+                    <option value="">全部类型</option>
+                    <option value="gps">定位设备</option>
+                    <option value="camera">摄像机</option>
+                    <option value="bodycam">执法记录仪</option>
+                    <option value="sensor">传感器/按钮</option>
+                    <option value="other">其他</option>
+                </select>
+                <select id="dev-protocol-filter" class="work-field dev-filter" aria-label="按接入协议筛选">
+                    <option value="">全部协议</option>
+                    <option value="mqtt">MQTT</option>
+                    <option value="gb28181">GB28181</option>
+                    <option value="rs232">RS232</option>
+                </select>
+                <span class="dev-spacer"></span>
+                <a class="work-button" href="/login_logs.php?kind=device">设备日志</a>
+                <button type="button" class="work-button" id="btn-refresh">刷新</button>
+            </div>
+            <div id="dev-empty" class="dev-empty"><span id="dev-empty-text">正在读取设备…</span> <button type="button" class="work-button small" id="dev-retry" hidden>重试</button></div>
+            <div class="work-table-wrap">
+                <table class="work-table dev-table" id="dev-table" hidden>
+                    <thead>
+                    <tr>
+                        <th>设备名称</th>
+                        <th>设备编号</th>
+                        <th>类型</th>
+                        <th>组织归属</th>
+                        <th>状态</th>
+                        <th>接入</th>
+                        <th class="dev-actions-col">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="dev-pager" id="dev-pager" hidden>
+                <button type="button" class="work-button small" id="btn-prev">上一页</button>
+                <span id="dev-page-info"></span>
+                <button type="button" class="work-button small" id="btn-next">下一页</button>
+            </div>
+        </section>
+    </div>
+</main>
+
+<main class="work-page dev-detail-page" id="dev-detail-page" hidden>
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title" id="dev-detail-title">设备详情</h1>
+            <p class="work-subtitle">设备基础档案、绑定、定位、接入与日志</p>
+        </div>
+        <div class="dev-inline">
+            <button type="button" class="work-button small" id="dev-detail-refresh">刷新</button>
+        </div>
+    </header>
+    <section class="work-panel dev-detail-panel" aria-label="设备详情">
+        <div id="dev-detail-body"></div>
+    </section>
+</main>
+
+<div class="work-modal" id="dev-video-modal" hidden>
+    <div class="work-modal-box dev-video-box" role="dialog" aria-modal="true" aria-labelledby="dev-video-title">
+        <div class="dev-modal-head">
+            <h3 class="work-modal-title" id="dev-video-title">设备视频</h3>
+            <button type="button" class="work-button small" data-close="dev-video-modal">关闭</button>
+        </div>
+        <div class="work-modal-body dev-video-body">
+            <div class="dev-video-toolbar">
+                <label for="dev-video-channel">通道</label>
+                <select class="work-field" id="dev-video-channel" aria-label="选择视频通道"></select>
+                <span class="dev-video-status" id="dev-video-status" role="status">—</span>
+                <span class="dev-video-stats" id="dev-video-stats"></span>
+                <button type="button" class="work-button small" id="btn-video-stop">停止</button>
+            </div>
+            <div class="dev-video-stage">
+                <canvas id="dev-video-canvas"></canvas>
+                <div class="dev-video-empty" id="dev-video-empty">正在准备播放…</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="work-modal" id="dev-edit-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title" id="dev-edit-title">登记设备</h3>
+        <form id="dev-form" class="work-modal-body work-form" novalidate>
+            <div class="field">
+                <label for="f-device-no">设备编号 <span class="req">*</span></label>
+                <input class="work-field" id="f-device-no" maxlength="100" required placeholder="设备唯一编号，不允许空白字符">
+            </div>
+            <div class="field">
+                <label for="f-name">设备名称</label>
+                <input class="work-field" id="f-name" maxlength="255">
+            </div>
+            <div class="field-grid">
+                <div class="field">
+                    <label for="f-type">设备类型</label>
+                    <select class="work-field" id="f-type">
+                        <optgroup label="定位设备">
+                            <option value="gps">定位设备</option>
+                        </optgroup>
+                        <optgroup label="音视频设备">
+                            <option value="camera">摄像机</option>
+                            <option value="bodycam">执法记录仪</option>
+                        </optgroup>
+                        <optgroup label="传感器与按钮">
+                            <option value="sensor">传感器/按钮</option>
+                        </optgroup>
+                        <optgroup label="其他">
+                            <option value="other">其他设备</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="field" id="f-status-wrap">
+                    <label for="f-status">档案状态</label>
+                    <select class="work-field" id="f-status">
+                        <option value="enabled">启用</option>
+                        <option value="disabled">停用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="f-protocol">接入协议</label>
+                <select class="work-field" id="f-protocol">
+                    <option value="mqtt">MQTT</option>
+                    <option value="gb28181">GB28181</option>
+                    <option value="rs232">RS232</option>
+                </select>
+            </div>
+            <div id="f-mqtt-wrap">
+                <div class="dev-section">
+                    <h4>MQTT 接入参数</h4>
+                    <div class="field">
+                        <label for="f-mqtt-preset">上报示例类型</label>
+                        <select class="work-field" id="f-mqtt-preset">
+                            <option value="gps">定位设备</option>
+                            <option value="sensor">环境监测</option>
+                            <option value="generic">通用设备</option>
+                        </select>
+                    </div>
+                    <div class="dev-grid" id="f-mqtt-params"></div>
+                    <div class="field">
+                        <label for="f-mqtt-sample">上报示例 JSON（可修改）</label>
+                        <textarea class="work-field" id="f-mqtt-sample" rows="5" spellcheck="false"></textarea>
+                    </div>
+                    <p class="dev-form-msg" id="f-mqtt-msg" role="status"></p>
+                    <div class="dev-inline">
+                        <button type="button" class="work-button small" id="btn-mqtt-reset-sample">恢复示例</button>
+                        <button type="button" class="work-button small" id="btn-mqtt-copy">复制接入参数</button>
+                    </div>
+                </div>
+            </div>
+            <div id="f-rs232-wrap" hidden>
+                <div class="field">
+                    <label for="f-serial-port">串口端口</label>
+                    <input class="work-field" id="f-serial-port" maxlength="128" placeholder="如 COM3 或 /dev/ttyUSB0">
+                </div>
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="f-serial-baud">波特率</label>
+                        <select class="work-field" id="f-serial-baud">
+                            <option value="1200">1200</option><option value="2400">2400</option>
+                            <option value="4800">4800</option><option value="9600" selected>9600</option>
+                            <option value="19200">19200</option><option value="38400">38400</option>
+                            <option value="57600">57600</option><option value="115200">115200</option>
+                            <option value="230400">230400</option><option value="460800">460800</option>
+                            <option value="921600">921600</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="f-serial-databits">数据位</label>
+                        <select class="work-field" id="f-serial-databits">
+                            <option value="5">5</option><option value="6">6</option>
+                            <option value="7">7</option><option value="8" selected>8</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="f-serial-stopbits">停止位</label>
+                        <select class="work-field" id="f-serial-stopbits">
+                            <option value="1" selected>1</option><option value="1.5">1.5</option><option value="2">2</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="f-serial-parity">校验位</label>
+                        <select class="work-field" id="f-serial-parity">
+                            <option value="none" selected>None</option><option value="even">Even</option>
+                            <option value="odd">Odd</option><option value="mark">Mark</option><option value="space">Space</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="f-serial-flow">流控制</label>
+                        <select class="work-field" id="f-serial-flow">
+                            <option value="none" selected>None</option>
+                            <option value="hardware">RTS/CTS</option>
+                            <option value="software">XON/XOFF</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="f-serial-enabled">启用串口连接</label>
+                        <select class="work-field" id="f-serial-enabled">
+                            <option value="1" selected>启用</option><option value="0">停用</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="f-serial-timeout">接收超时（毫秒）</label>
+                        <input class="work-field" type="number" id="f-serial-timeout" min="10" max="60000" value="200">
+                    </div>
+                    <div class="field">
+                        <label for="f-serial-reconnect-interval">重连间隔（毫秒）</label>
+                        <input class="work-field" type="number" id="f-serial-reconnect-interval" min="200" max="600000" value="5000">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="f-serial-reconnect">自动重连</label>
+                    <select class="work-field" id="f-serial-reconnect">
+                        <option value="1" selected>开启</option><option value="0">关闭</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field-grid">
+                <div class="field">
+                    <label for="f-vendor">厂商</label>
+                    <input class="work-field" id="f-vendor" maxlength="64">
+                </div>
+                <div class="field">
+                    <label for="f-model">型号</label>
+                    <input class="work-field" id="f-model" maxlength="64">
+                </div>
+            </div>
+            <div class="field-grid dev-org-grid">
+                <div class="field">
+                    <label for="f-branch">分局</label>
+                    <select class="work-field" id="f-branch"><option value="">未归属</option></select>
+                </div>
+                <div class="field">
+                    <label for="f-site">站点</label>
+                    <select class="work-field" id="f-site"><option value="">未选择</option></select>
+                </div>
+                <div class="field">
+                    <label for="f-agency">单位</label>
+                    <select class="work-field" id="f-agency"><option value="">未选择</option></select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="f-owner">归属人员</label>
+                <select class="work-field" id="f-owner"><option value="">未指定</option></select>
+            </div>
+            <label class="dev-check"><input type="checkbox" id="f-shared"> 共享基础设施设备</label>
+            <div class="field">
+                <label for="f-remark">备注</label>
+                <textarea class="work-field" id="f-remark" rows="3" maxlength="255"></textarea>
+            </div>
+            <p class="dev-form-msg" id="dev-form-msg" role="status"></p>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="dev-edit-modal">取消</button>
+                <button type="submit" class="work-button primary" id="btn-save">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="work-modal" id="dev-bind-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title">绑定设备</h3>
+        <form id="bind-form" class="work-modal-body work-form" novalidate>
+            <div class="field">
+                <label for="f-subject-type">绑定对象类型</label>
+                <select class="work-field" id="f-subject-type">
+                    <option value="member">人员</option>
+                    <option value="unit">单位</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="f-subject">绑定对象 <span class="req">*</span></label>
+                <select class="work-field" id="f-subject" required></select>
+            </div>
+            <p class="dev-form-msg" id="bind-msg" role="status"></p>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="dev-bind-modal">取消</button>
+                <button type="submit" class="work-button primary">绑定</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="work-modal" id="dev-gb-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title" id="dev-gb-title">GB28181 SIP 身份</h3>
+        <form id="gb-form" class="work-modal-body work-form" novalidate>
+            <div class="field">
+                <label for="gb-sip-id">SIP 设备编号（20 位）<span class="req">*</span></label>
+                <input class="work-field" id="gb-sip-id" maxlength="20" inputmode="numeric" required placeholder="例如 34020000001320000001">
+            </div>
+            <div class="field-grid">
+                <div class="field">
+                    <label for="gb-realm">SIP 注册域</label>
+                    <input class="work-field" id="gb-realm" maxlength="64" placeholder="如 3402000000">
+                </div>
+                <div class="field">
+                    <label for="gb-transport">传输</label>
+                    <select class="work-field" id="gb-transport">
+                        <option value="UDP">UDP</option>
+                        <option value="TCP">TCP</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="gb-username">SIP 用户名</label>
+                <input class="work-field" id="gb-username" maxlength="64" placeholder="留空则使用 gb_&lt;SIP编号&gt;">
+            </div>
+            <p class="dev-form-msg" id="gb-msg" role="status"></p>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="dev-gb-modal">取消</button>
+                <button type="button" class="work-button danger" id="btn-gb-unbind">解绑</button>
+                <button type="submit" class="work-button primary" id="btn-gb-save">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="work-modal" id="dev-map-modal" hidden>
+    <div class="work-modal-box dev-map-box">
+        <h3 class="work-modal-title" id="dev-map-title">通道地图位置</h3>
+        <form id="map-form" class="work-modal-body work-form" novalidate>
+            <div class="field">
+                <label for="map-type">位置类型</label>
+                <select class="work-field" id="map-type">
+                    <option value="">未配置（不上图）</option>
+                    <option value="outdoor">室外经纬度</option>
+                    <option value="indoor">室内建筑 / 楼层</option>
+                </select>
+            </div>
+            <div id="map-outdoor" hidden>
+                <div class="dev-map-picker" id="map-picker" aria-label="地图选址"></div>
+                <p class="dev-map-hint" id="map-picker-hint">点击地图选择位置，可拖动标记微调。</p>
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="map-lat">纬度</label>
+                        <input class="work-field" id="map-lat" inputmode="decimal" placeholder="-90 ~ 90">
+                    </div>
+                    <div class="field">
+                        <label for="map-lng">经度</label>
+                        <input class="work-field" id="map-lng" inputmode="decimal" placeholder="-180 ~ 180">
+                    </div>
+                </div>
+            </div>
+            <div id="map-indoor" hidden>
+                <div class="field">
+                    <label for="map-building">建筑</label>
+                    <select class="work-field" id="map-building"></select>
+                </div>
+                <div class="field-grid">
+                    <div class="field">
+                        <label for="map-floor">楼层</label>
+                        <select class="work-field" id="map-floor"></select>
+                    </div>
+                    <div class="field">
+                        <label for="map-zone">区域</label>
+                        <select class="work-field" id="map-zone"><option value="">不指定</option></select>
+                    </div>
+                </div>
+                <div class="dev-map-picker dev-indoor-picker" id="map-indoor-picker" aria-label="平面图选址">
+                    <img id="map-indoor-img" alt="">
+                    <span id="map-indoor-marker" class="dev-indoor-marker" hidden></span>
+                    <div id="map-indoor-empty" class="dev-indoor-empty" hidden></div>
+                </div>
+            </div>
+            <div class="field">
+                <label for="map-desc">安装位置描述</label>
+                <input class="work-field" id="map-desc" maxlength="255" placeholder="如：一层大厅东侧立柱">
+            </div>
+            <p class="dev-form-msg" id="map-msg" role="status"></p>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="dev-map-modal">取消</button>
+                <button type="submit" class="work-button primary" id="btn-map-save">保存位置</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="work-modal" id="dev-delete-modal" hidden>
+    <div class="work-modal-box">
+        <h3 class="work-modal-title">物理删除设备</h3>
+        <div class="work-modal-body work-form">
+            <p class="dev-danger-note">删除后不可恢复，历史记录保留。</p>
+            <div class="field">
+                <label>设备编号</label>
+                <input class="work-field" id="del-device-no" readonly>
+            </div>
+            <div class="field">
+                <label for="del-confirm">输入设备编号确认 <span class="req">*</span></label>
+                <input class="work-field" id="del-confirm" autocomplete="off">
+            </div>
+            <div class="field">
+                <label for="del-reason">删除原因 <span class="req">*</span></label>
+                <textarea class="work-field" id="del-reason" rows="2" maxlength="255"></textarea>
+            </div>
+            <p class="dev-form-msg" id="del-msg" role="status"></p>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" data-close="dev-delete-modal">取消</button>
+                <button type="button" class="work-button danger" id="btn-confirm-delete">确认删除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="/device/player-core.js?v=20261213c"></script>
+<script src="/platform/position-track.js?v=20261228a"></script>
+<script src="/device/devices.js?v=20261230a"></script>
+</body>
+</html>

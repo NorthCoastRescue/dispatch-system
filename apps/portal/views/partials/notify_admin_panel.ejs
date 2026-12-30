@@ -1,0 +1,326 @@
+<%
+var EVENT_LABEL = {
+    'dispatch.event.created': '有新事件',
+    'dispatch.event.updated': '事件信息被修改',
+    'dispatch.event.completed': '事件已完成',
+    'dispatch.event.reopened': '事件被重开',
+    'dispatch.assignment.offered': '有人被派发任务',
+    'dispatch.assignment.cancelled': '派发被取消',
+    'dispatch.assignment.accepted': '队员接受派发',
+    'dispatch.assignment.declined': '队员拒绝派发',
+    'dispatch.assignment.arrived': '队员到达现场',
+    'dispatch.emergency.triggered': '有人触发紧急呼救',
+    'dispatch.emergency.cancelled': '紧急呼救被解除',
+    'dispatch.message.unicast': '单呼某个队员',
+    'dispatch.message.broadcast': '发送广播',
+    'video.alarm.triggered': '视频设备告警',
+    'device.alarm.triggered': '设备告警',
+    'device.alarm.recovered': '设备告警恢复',
+    'device.wbgt.risk.triggered': 'WBGT 热应激风险',
+    'inventory.stock.expiring': '物资即将过期',
+    'inventory.stock.expired': '物资已过期'
+};
+var recipientText = function (k) {
+    if (/^(device|video)\./.test(String(k || ''))) return '设备范围内有设备查看权限的人';
+    if (/^inventory\./.test(String(k || ''))) return '有库存查看权限且在其组织范围内的人';
+    return isDirect(k) ? '被指派的队员' : '事件范围内有调度台权限的人';
+};
+var CHANNEL_LABEL = { internal: '站内消息', wecom: '企业微信', webhook: 'Webhook', smtp: 'SMTP 邮件' };
+var EXTERNAL_CODES = ['wecom', 'webhook', 'smtp'];
+var eventLabel = function (k) { return EVENT_LABEL[k] || k || '未命名事件'; };
+var isDirect = function (k) { return /^dispatch\.(assignment|message)\./.test(String(k || '')); };
+var channelOf = function (code) { return (channels || []).filter(function (c) { return c.code === code; })[0] || null; };
+var channelOn = function (code) { var c = channelOf(code); return !c || Number(c.enabled) === 1; };
+var ruleCodes = function (r) {
+    var v = r.channel_codes;
+    if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = []; } }
+    return Array.isArray(v) ? v.map(String) : [];
+};
+var rms = (settings && settings.rms) || {};
+var EVENT_KEYS = Object.keys(EVENT_LABEL);
+(rules || []).forEach(function (r) {
+    var k = String(r.event_key || '');
+    if (k && EVENT_KEYS.indexOf(k) === -1) EVENT_KEYS.push(k);
+});
+%>
+<style>
+    .notify-admin .lead { margin: 0 0 14px; color: var(--work-muted); font-size: 13px; line-height: 1.7; }
+    .notify-admin .panel + .panel { margin-top: 14px; }
+    .notify-admin .panel-body { padding: 12px 14px; }
+    .notify-admin .rule-card { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--work-line-soft); }
+    .notify-admin .rule-card:last-child { border-bottom: 0; }
+    .notify-admin .rule-main { min-width: 0; }
+    .notify-admin .rule-title { font-size: 14px; font-weight: 600; }
+    .notify-admin .rule-desc { margin-top: 3px; color: var(--work-muted); font-size: 12px; line-height: 1.6; }
+    .notify-admin .rule-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+    .notify-admin .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--work-line); border-radius: 2px; background: var(--work-subtle); color: var(--work-muted); font-size: 11px; font-weight: 400; }
+    .notify-admin .tag.on { border-color: var(--work-good); color: var(--work-good); }
+    .notify-admin .tag.off { border-color: var(--work-danger); color: var(--work-danger); }
+    .notify-admin .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+    .notify-admin .form-grid .field { max-width: none; margin-bottom: 0; }
+    .notify-admin .chan-config { margin-top: 8px; }
+    .notify-admin .chan-config > summary {
+        display: inline-flex; align-items: center; min-height: 28px; padding: 3px 14px;
+        border: 1px solid var(--work-input); border-radius: 3px;
+        background: linear-gradient(var(--work-btn-top), var(--work-btn-bottom));
+        color: var(--work-text); font-size: 12px; list-style: none; cursor: pointer;
+    }
+    .notify-admin .chan-config > summary::-webkit-details-marker { display: none; }
+    .notify-admin .chan-config > summary:hover { background: var(--work-btn-hover); }
+    .notify-admin .chan-config[open] > summary { border-color: var(--work-accent); }
+    .notify-admin .checks { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding-top: 16px; }
+    .notify-admin .checks label { display: inline-flex; align-items: center; gap: 6px; color: var(--work-text); font-size: 13px; }
+    .notify-admin .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    .notify-admin details { margin-top: 10px; }
+    .notify-admin summary { color: var(--work-link); cursor: pointer; font-size: 13px; }
+    .notify-admin details .form-grid { padding-top: 4px; }
+    .notify-admin .empty { padding: 20px 12px; color: var(--work-muted); text-align: center; font-size: 13px; }
+    .notify-admin .hint { margin: 8px 0 0; color: var(--work-muted); font-size: 12px; line-height: 1.7; }
+    .notify-admin .ok { color: var(--work-good); font-size: 13px; }
+    @media (max-width: 720px) {
+        .notify-admin .rule-card { flex-direction: column; }
+        .notify-admin .rule-actions { width: 100%; }
+        .notify-admin .checks { padding-top: 0; }
+    }
+</style>
+<section class="settings-panel<%= (typeof activeCat !== 'undefined' && activeCat === 'notify') ? ' active' : '' %> notify-admin" data-category="notify">
+    <div class="settings-card">
+        <h3>通知</h3>
+        <p class="cat-desc">这里决定“发生什么事时，通知谁、用什么方式发”。站内消息始终可用；其他方式要先在「通知方式」里开启并配置参数。</p>
+        <% if (saved) { %><p class="ok">已保存</p><% } %>
+
+        <section class="work-panel panel">
+            <div class="work-panel-title">通知规则</div>
+            <div class="panel-body">
+                <% if (!rules.length) { %>
+                <div class="empty">还没有任何规则。没有规则时只会发站内消息。</div>
+                <% } %>
+                <% rules.forEach(function (r) {
+                    var codes = ruleCodes(r);
+                    var mc = (typeof messageCatalog !== 'undefined' && messageCatalog[r.event_key]) || null;
+                %>
+                <div class="rule-card">
+                    <div class="rule-main">
+                        <div class="rule-title"><%= mc ? mc.title : eventLabel(r.event_key) %>
+                            <% if (mc) { %><span class="tag"><%= mc.categoryLabel %></span><% } %>
+                            <span class="tag <%= r.enabled ? 'on' : 'off' %>"><%= r.enabled ? '已启用' : '已停用' %></span>
+                        </div>
+                        <div class="rule-desc">
+                            通知对象：<%= recipientText(r.event_key) %>；
+                            通知方式：<%= r.internal_enabled ? '站内消息' : '' %><%= codes.length ? (r.internal_enabled ? ' + ' : '') + codes.map(function (c) { return CHANNEL_LABEL[c] || c; }).join(' + ') : '' %><%= (!r.internal_enabled && !codes.length) ? '（未选择，不会发送）' : '' %>
+                        </div>
+                    </div>
+                    <div class="rule-actions">
+                        <% if (canManageNotify) { %>
+                        <form method="post" action="/notify_admin.php" onsubmit="return confirm('确定删除这条规则？')">
+                            <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                            <input type="hidden" name="action" value="rule_delete">
+                            <input type="hidden" name="id" value="<%= r.id %>">
+                            <button class="work-button small" type="submit">删除</button>
+                        </form>
+                        <details style="margin:0">
+                            <summary>修改</summary>
+                            <form method="post" action="/notify_admin.php">
+                                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                <input type="hidden" name="action" value="rule_save">
+                                <input type="hidden" name="id" value="<%= r.id %>">
+                                <div class="form-grid">
+                                    <div class="field"><label>什么时候通知<select name="event_key">
+                                            <% EVENT_KEYS.forEach(function (k) { %><option value="<%= k %>" <%= r.event_key === k ? 'selected' : '' %>><%= eventLabel(k) %></option><% }); %>
+                                        </select></label></div>
+                                    <div class="field"><label>是否启用<select name="enabled"><option value="1" <%= r.enabled ? 'selected' : '' %>>启用</option><option value="0" <%= !r.enabled ? 'selected' : '' %>>停用</option></select></div></label></div>
+                                <div class="checks">
+                                    <label><input type="checkbox" name="internal_enabled" value="1" <%= r.internal_enabled ? 'checked' : '' %>> 站内消息</label>
+                                    <% EXTERNAL_CODES.forEach(function (c) { %>
+                                    <label><input type="checkbox" name="ch_<%= c %>" value="1" <%= codes.indexOf(c) !== -1 ? 'checked' : '' %>> <%= CHANNEL_LABEL[c] %></label>
+                                    <% }); %>
+                                </div>
+                                <div class="actions"><button class="work-button primary small" type="submit">保存</button></div>
+                            </form>
+                        </details>
+                        <% } else { %><span class="hint">只读</span><% } %>
+                    </div>
+                </div>
+                <% }); %>
+
+                <% if (canManageNotify) { %>
+                <details>
+                    <summary>+ 新增一条通知规则</summary>
+                    <form method="post" action="/notify_admin.php">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="action" value="rule_save">
+                        <div class="form-grid">
+                            <div class="field"><label>什么时候通知<select name="event_key" required>
+                                    <% EVENT_KEYS.forEach(function (k) { %><option value="<%= k %>"><%= eventLabel(k) %></option><% }); %>
+                                </select></label></div>
+                            <div class="field"><label>是否启用<select name="enabled"><option value="1">启用</option><option value="0">停用</option></select></div></label></div>
+                        <div class="checks">
+                            <label><input type="checkbox" name="internal_enabled" value="1" checked> 站内消息</label>
+                            <% EXTERNAL_CODES.forEach(function (c) { %>
+                            <label><input type="checkbox" name="ch_<%= c %>" value="1"> <%= CHANNEL_LABEL[c] %></label>
+                            <% }); %>
+                        </div>
+                        <p class="hint">勾选前请先在下方「通知方式」里把对应渠道开启并填好参数。</p>
+                        <div class="actions"><button class="work-button primary small" type="submit">新增规则</button></div>
+                    </form>
+                </details>
+                <% } %>
+            </div>
+        </section>
+
+        <section class="work-panel panel">
+            <div class="work-panel-title">通知方式</div>
+            <div class="panel-body">
+                <div class="rule-card">
+                    <div class="rule-main">
+                        <div class="rule-title">站内消息</div>
+                        <div class="rule-desc">平台右上角铃铛与通知中心，始终可用，不需要单独开启。</div>
+                    </div>
+                    <div class="rule-actions"><span class="tag on">始终开启</span></div>
+                </div>
+
+                <div class="rule-card">
+                    <div class="rule-main">
+                        <div class="rule-title">企业微信 <span class="tag <%= channelOn('wecom') ? 'on' : 'off' %>"><%= channelOn('wecom') ? '已开启' : '已关闭' %></span></div>
+                        <div class="rule-desc">按「队员档案绑定手机号 → 企业微信成员」发送。需在企业微信后台创建自建应用，并把本服务器 IP 加入「企业可信IP」。</div>
+                        <% if (canManageNotify) { %>
+                        <details class="chan-config">
+                            <summary>配置参数</summary>
+                            <form method="post" action="/notify_admin.php">
+                                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                <input type="hidden" name="action" value="channel_save">
+                                <input type="hidden" name="code" value="wecom">
+                                <input type="hidden" name="name" value="企业微信">
+                                <input type="hidden" name="kind" value="external">
+                                <div class="form-grid">
+                                    <div class="field"><label>开关<select name="enabled"><option value="1" <%= channelOn('wecom') ? 'selected' : '' %>>开启</option><option value="0" <%= channelOn('wecom') ? '' : 'selected' %>>关闭</option></select></label></div>
+                                    <div class="field"><label>企业ID CorpID<input type="text" name="wecom_app_corp_id" value="<%= rms.wecom_app_corp_id || '' %>" autocomplete="off" spellcheck="false" placeholder="企业微信后台 → 我的企业 → 企业信息"></label></div>
+                                    <div class="field"><label>自建应用 AgentId<input type="text" name="wecom_app_agent_id" value="<%= rms.wecom_app_agent_id || '' %>" autocomplete="off" spellcheck="false" placeholder="应用管理 → 自建 → 应用"></label></div>
+                                    <div class="field"><label>自建应用 Secret<input type="password" name="wecom_app_secret" value="<%= rms.wecom_app_secret || '' %>" autocomplete="new-password" placeholder="应用管理 → 自建 → 应用 → Secret"></label></div>
+                                    <div class="field"><label>接口根地址（可选）<input type="text" name="wecom_api_base" value="<%= rms.wecom_api_base || '' %>" autocomplete="off" placeholder="留空＝直连官方域名"></label></div>
+                                    <div class="field"><label>反代校验密钥（可选）<input type="password" name="wecom_api_key" value="<%= rms.wecom_api_key || '' %>" autocomplete="new-password" placeholder="填了会带 X-Proxy-Key 头"></label></div>
+                                </div>
+                                <p class="hint">企业ID / AgentId / Secret 三项需同时填写；接口根地址用于固定出口 IP 的反代场景，一般留空。</p>
+                                <div class="actions"><button class="work-button primary small" type="submit">保存企业微信参数</button></div>
+                            </form>
+                        </details>
+                        <% } %>
+                    </div>
+                </div>
+
+                <div class="rule-card">
+                    <div class="rule-main">
+                        <div class="rule-title">Webhook <span class="tag <%= channelOn('webhook') ? 'on' : 'off' %>"><%= channelOn('webhook') ? '已开启' : '已关闭' %></span></div>
+                        <div class="rule-desc">把通知以 JSON 形式 POST 到你填写的地址（通常是第三方系统或群里机器人），整个事件只发一条。</div>
+                        <% if (canManageNotify) { %>
+                        <details class="chan-config">
+                            <summary>配置参数</summary>
+                            <form method="post" action="/notify_admin.php">
+                                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                <input type="hidden" name="action" value="channel_save">
+                                <input type="hidden" name="code" value="webhook">
+                                <input type="hidden" name="name" value="Webhook">
+                                <input type="hidden" name="kind" value="external">
+                                <div class="form-grid">
+                                    <div class="field"><label>开关<select name="enabled"><option value="1" <%= channelOn('webhook') ? 'selected' : '' %>>开启</option><option value="0" <%= channelOn('webhook') ? '' : 'selected' %>>关闭</option></select></label></div>
+                                    <div class="field"><label>接收地址<input type="text" name="webhook_url" value="<%= rms.webhook_url || '' %>" placeholder="https://example.com/notify"></label></div>
+                                    <div class="field"><label>校验密钥（可选）<input type="password" name="webhook_secret" value="<%= rms.webhook_secret || '' %>" autocomplete="new-password" placeholder="放在请求头 X-Notify-Secret"></label></div>
+                                </div>
+                                <div class="actions"><button class="work-button primary small" type="submit">保存 Webhook</button></div>
+                            </form>
+                        </details>
+                        <% } %>
+                    </div>
+                </div>
+
+                <div class="rule-card">
+                    <div class="rule-main">
+                        <div class="rule-title">SMTP 邮件 <span class="tag <%= channelOn('smtp') ? 'on' : 'off' %>"><%= channelOn('smtp') ? '已开启' : '已关闭' %></span></div>
+                        <div class="rule-desc">发送到队员档案里的「邮箱」。没有填邮箱的人会自动跳过，不影响其他渠道。</div>
+                        <% if (canManageNotify) { %>
+                        <details class="chan-config">
+                            <summary>配置参数</summary>
+                            <form method="post" action="/notify_admin.php">
+                                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                <input type="hidden" name="action" value="channel_save">
+                                <input type="hidden" name="code" value="smtp">
+                                <input type="hidden" name="name" value="SMTP 邮件">
+                                <input type="hidden" name="kind" value="external">
+                                <div class="form-grid">
+                                    <div class="field"><label>开关<select name="enabled"><option value="1" <%= channelOn('smtp') ? 'selected' : '' %>>开启</option><option value="0" <%= channelOn('smtp') ? '' : 'selected' %>>关闭</option></select></label></div>
+                                    <div class="field"><label>服务器地址<input type="text" name="smtp_host" value="<%= rms.smtp_host || '' %>" placeholder="smtp.example.com"></label></div>
+                                    <div class="field"><label>端口<input type="number" name="smtp_port" value="<%= rms.smtp_port || '465' %>" min="1" max="65535" step="1"></label></div>
+                                    <div class="field"><label>加密方式<select name="smtp_secure">
+                                            <option value="ssl" <%= String(rms.smtp_secure || 'ssl') === 'ssl' ? 'selected' : '' %>>SSL（常用 465）</option>
+                                            <option value="starttls" <%= String(rms.smtp_secure || 'ssl') === 'starttls' ? 'selected' : '' %>>STARTTLS（常用 587）</option>
+                                            <option value="plain" <%= String(rms.smtp_secure || 'ssl') === 'plain' ? 'selected' : '' %>>不加密（常用 25）</option>
+                                        </select></label></div>
+                                    <div class="field"><label>用户名<input type="text" name="smtp_user" value="<%= rms.smtp_user || '' %>" autocomplete="off" spellcheck="false"></label></div>
+                                    <div class="field"><label>密码<input type="password" name="smtp_password" value="<%= rms.smtp_password || '' %>" autocomplete="new-password"></label></div>
+                                    <div class="field"><label>发件人地址<input type="text" name="smtp_from" value="<%= rms.smtp_from || '' %>" placeholder="noreply@example.com"></label></div>
+                                </div>
+                                <p class="hint">如果服务器要求与登录账号相同的发件人，留空即可自动使用用户名。</p>
+                                <div class="actions"><button class="work-button primary small" type="submit">保存邮件参数</button></div>
+                            </form>
+                        </details>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="work-panel panel">
+            <div class="work-panel-title">高级：自定义消息文案</div>
+            <div class="panel-body">
+                <p class="hint" style="margin-top:0">一般不用改。不配置时使用系统默认文案；这里只影响走新通知核心的事件。</p>
+                <details>
+                    <summary>查看 / 新增文案模板</summary>
+                    <div class="work-table-wrap" style="margin-top:8px">
+                        <table class="work-table">
+                            <thead><tr><th>事件</th><th>方式</th><th>版本</th><th>状态</th><th></th></tr></thead>
+                            <tbody>
+                            <% templates.forEach(function (t) { %>
+                                <tr>
+                                    <td data-label="事件"><%= eventLabel(t.code) %></td>
+                                    <td data-label="方式"><%= CHANNEL_LABEL[t.channel_code] || t.channel_code %></td>
+                                    <td data-label="版本">第 <%= t.version %> 版</td>
+                                    <td data-label="状态"><%= t.enabled ? '启用' : '停用' %></td>
+                                    <td>
+                                        <% if (canManageNotify) { %>
+                                        <form method="post" action="/notify_admin.php" onsubmit="return confirm('删除这条事件的全部文案版本？')">
+                                            <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                            <input type="hidden" name="action" value="template_delete">
+                                            <input type="hidden" name="code" value="<%= t.code %>">
+                                            <input type="hidden" name="channel_code" value="<%= t.channel_code %>">
+                                            <button class="work-button small" type="submit">删除</button>
+                                        </form>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                            <% if (!templates.length) { %><tr><td colspan="5"><div class="empty">暂无自定义文案，正在使用系统默认文案。</div></td></tr><% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% if (canManageNotify) { %>
+                    <form method="post" action="/notify_admin.php" style="margin-top:10px">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="action" value="template_save">
+                        <div class="form-grid">
+                            <div class="field"><label>哪个事件<select name="code" required>
+                                    <% Object.keys(EVENT_LABEL).forEach(function (k) { %><option value="<%= k %>"><%= EVENT_LABEL[k] %></option><% }); %>
+                                </select></label></div>
+                            <div class="field"><label>哪种方式<select name="channel_code">
+                                    <% Object.keys(CHANNEL_LABEL).forEach(function (c) { %><option value="<%= c %>"><%= CHANNEL_LABEL[c] %></option><% }); %>
+                                </select></label></div>
+                            <div class="field"><label>标题<input type="text" name="subject" placeholder="例如：{{event.title}}"></label></div>
+                            <div class="field"><label>正文<textarea name="body" placeholder="可用 {{event.title}}、{{actor.name}}、{{time.short}}"></textarea></label></div>
+                            <div class="field"><label>状态<select name="enabled"><option value="1">启用</option><option value="0">停用</option></select></div></label></div>
+                        <div class="actions"><button class="work-button small" type="submit">保存新版本</button></div>
+                    </form>
+                    <% } %>
+                </details>
+            </div>
+        </section>
+    </div>
+</section>

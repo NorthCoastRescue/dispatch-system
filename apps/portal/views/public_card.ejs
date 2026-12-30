@@ -1,0 +1,43 @@
+<%- include('partials/header', { user: null }) %>
+<main class="work-page directory-page">
+    <header class="work-page-header"><h1 class="work-title">电子证件</h1></header>
+    <% if (state === 'ok' && member && member.name) { %>
+        <div class="pub-wrap">
+            <article class="pub-card work-panel">
+                <div class="pub-idrow">
+                    <% if (photoUrl) { %>
+                    <div class="pub-photo"><img src="<%= photoUrl %>" alt="<%= member.name %> 的照片"></div>
+                    <% } %>
+                    <div class="pub-meta">
+                        <h2><%= member.name %></h2>
+                        <p class="pub-line">工号　<strong><%= member.badge || '—' %></strong></p>
+                    </div>
+                </div>
+                <div class="pub-certs">
+                    <h3>有效资质</h3>
+                    <ul class="pub-list">
+                        <% if (certs && certs.length) { %>
+                            <% certs.forEach(function (name) { %>
+                            <li class="pub-cert">
+                                <span class="pub-cert-name"><%= name %></span>
+                                <span class="pub-cert-state">有效</span>
+                            </li>
+                            <% }); %>
+                        <% } else { %>
+                            <li class="pub-empty">目前没有在有效期内的资质。</li>
+                        <% } %>
+                    </ul>
+                </div>
+            </article>
+        </div>
+    <% } else { %>
+        <% var neutral = state === 'missing' && (!message || /二维码/.test(message)); %>
+        <p class="work-message<%= neutral ? '' : ' is-error' %>" role="<%= neutral ? 'status' : 'alert' %>"><%= message || '没有找到这张证件，确认二维码完整后重新扫描。' %></p>
+    <% } %>
+    <% if (typeof foundLink !== 'undefined' && foundLink) { %>
+        <div class="found-wrap">
+            <a class="work-button" href="<%= foundLink.url %>" target="_blank" rel="noopener noreferrer"><%= foundLink.label %></a>
+        </div>
+    <% } %>
+</main>
+<%- include('partials/footer') %>

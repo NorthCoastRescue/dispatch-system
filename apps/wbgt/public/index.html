@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>热环境监测</title>
+    <script>
+    (function () {
+        var k = 'rms_theme';
+        var d = document.documentElement.getAttribute('data-theme-default') || 'light';
+        var m = d;
+        try {
+            var t = localStorage.getItem(k);
+            if (t === 'light' || t === 'dark' || t === 'system') m = t;
+        } catch (e) {}
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', m === 'system' ? (sysDark ? 'dark' : 'light') : m);
+        document.documentElement.setAttribute('data-theme-mode', m);
+        document.documentElement.classList.add('platform-themed');
+    })();
+    </script>
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <link rel="stylesheet" href="/platform/theme.css?v=c1207234428">
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="style.css?v=20261211c">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js" integrity="sha384-BQKzmHvQLMCAnL3UtDBA1Al5tFjsCz1wrMlIUA1wkzo14DYkRWjywW+p9pCj0cwd" crossorigin="anonymous"></script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <meta name="theme-color" content="#2d3c4c">
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app heat-workspace">
+<header class="workbar module-bar">
+    <div class="workbar-inner">
+        <div class="workbar-start">
+            <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            <span class="workbar-section">热环境监测</span>
+        </div>
+        <div class="workbar-end">
+            <a class="workbar-link" href="/dashboard.php">工作台</a>
+            <time id="clock" class="heat-clock"></time>
+            <span data-rms-theme-slot></span><span data-feed-bell></span><span id="heat-user" class="workbar-link heat-user"></span>
+        </div>
+    </div>
+</header>
+
+<main class="work-page heat-page">
+    <header class="work-page-header">
+        <div>
+            <h1 class="work-title">热环境监测</h1>
+            <p class="work-subtitle">湿球黑球温度（WBGT），1 号探头，每 5 分钟自动刷新。</p>
+        </div>
+        <div class="heat-status">
+            <select id="wbgt-device-select" class="work-field styled-select" aria-label="环境监测设备">
+                <option value="">原生探头 1</option>
+            </select>
+            <span id="system-status-badge" class="heat-conn" role="status">正在检查连接</span>
+            <button type="button" id="btn-manual-refresh" class="work-button">刷新</button>
+        </div>
+    </header>
+
+    <div class="heat-top">
+        <div class="heat-col">
+            <section class="work-panel heat-reading" id="heat-reading" data-level="none" aria-labelledby="heat-heading">
+                <h2 class="work-panel-title heat-head" id="heat-heading">当前读数 <span id="heat-updated" class="heat-updated"></span></h2>
+                <div class="heat-now">
+                    <p class="heat-value"><span class="heat-value-label">WBGT</span><strong id="realtime-wbgt-value">--.-</strong><span class="heat-unit">°C</span></p>
+                    <p id="riskText" class="risk-main-badge" data-level="none" role="status">无读数</p>
+                </div>
+                <p class="heat-nodata">还没有收到探头数据。确认探头已通电、已联网，数据到了会自动显示。</p>
+                <dl class="heat-facts">
+                    <div><dt>气温</dt><dd><span id="val-ta">—</span> °C</dd></div>
+                    <div><dt>相对湿度</dt><dd><span id="val-rh">—</span> %</dd></div>
+                    <div><dt>黑球温度</dt><dd><span id="val-tg">—</span> °C</dd></div>
+                </dl>
+            </section>
+            <details class="work-panel heat-details">
+                <summary>其他测量参数</summary>
+                <dl class="heat-facts is-wide">
+                    <div><dt>水汽压</dt><dd><span id="val-e">—</span> kPa</dd></div>
+                    <div><dt>自然湿球温度</dt><dd><span id="val-tnw">—</span> °C</dd></div>
+                    <div><dt>水汽压差</dt><dd><span id="val-vpd">—</span> kPa</dd></div>
+                    <div><dt>皮肤湿润度</dt><dd><span id="val-skin">—</span> %</dd></div>
+                    <div><dt>风速</dt><dd><span id="val-ws">—</span> m/s</dd></div>
+                    <div><dt>太阳辐射</dt><dd><span id="val-sr">—</span> W/m²</dd></div>
+                </dl>
+                <div class="chart-wrapper is-bar" id="barChart" aria-label="当前指标对比"></div>
+            </details>
+        </div>
+
+        <section class="work-panel heat-advice" aria-labelledby="heat-advice-title">
+            <h2 class="work-panel-title" id="heat-advice-title">防暑建议</h2>
+            <div class="advice-list" id="adviceList">
+                <div class="advice-item extreme" id="advice-extreme">
+                    <div class="advice-title"><span class="advice-name">极端风险</span><span class="advice-range" data-range="extreme">≥ 30°C</span></div>
+                    <div class="advice-desc">考虑赛事熔断，建议立即中止或取消室外竞赛。热射病风险极高，重点巡视赛道末端和高危人群。</div>
+                </div>
+                <div class="advice-item very-high" id="advice-very-high">
+                    <div class="advice-title"><span class="advice-name">极高风险</span><span class="advice-range" data-range="very-high">28–30°C</span></div>
+                    <div class="advice-desc">加密补给站，建议运动员主动降低配速，医疗点提前做好降温准备。</div>
+                </div>
+                <div class="advice-item high" id="advice-high">
+                    <div class="advice-title"><span class="advice-name">高风险</span><span class="advice-range" data-range="high">23–28°C</span></div>
+                    <div class="advice-desc">每 30 分钟补充 400–600 ml 电解质饮料。加强赛道医疗巡视，发现步态不稳、意识模糊的选手及时引导退赛。</div>
+                </div>
+                <div class="advice-item medium" id="advice-medium">
+                    <div class="advice-title"><span class="advice-name">中等风险</span><span class="advice-range" data-range="medium">18–23°C</span></div>
+                    <div class="advice-desc">环境适宜，但要防脱水。每 30 分钟补水 250–400 ml，鼓励在遮阳区和补给点降温。</div>
+                </div>
+                <div class="advice-item low" id="advice-low">
+                    <div class="advice-title"><span class="advice-name">低风险</span><span class="advice-range" data-range="low">&lt; 18°C</span></div>
+                    <div class="advice-desc">正常开展。维持常规补水和补给，做好防风、防晒。</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="work-panel heat-trend" id="heat-trend" aria-labelledby="heat-trend-title">
+        <div class="work-panel-title heat-trend-head">
+            <h2 id="heat-trend-title">趋势</h2>
+            <div class="trend-controls">
+                <div class="toggle-group" role="group" aria-label="显示的曲线">
+                    <label class="control-lbl sw-ta"><input type="checkbox" id="chk-ta" checked><i></i>气温</label>
+                    <label class="control-lbl sw-rh"><input type="checkbox" id="chk-rh" checked><i></i>湿度</label>
+                    <label class="control-lbl sw-tg"><input type="checkbox" id="chk-tg" checked><i></i>黑球</label>
+                    <label class="control-lbl sw-wbgt"><input type="checkbox" id="chk-wbgt" checked><i></i>WBGT</label>
+                </div>
+                <select id="time-range-select" class="work-field styled-select" aria-label="时间范围">
+                    <option value="30m">最近 30 分钟</option>
+                    <option value="1h">最近 1 小时</option>
+                    <option value="2h">最近 2 小时</option>
+                    <option value="4h">最近 4 小时</option>
+                    <option value="6h">最近 6 小时</option>
+                    <option value="8h">最近 8 小时</option>
+                    <option value="10h">最近 10 小时</option>
+                    <option value="12h" selected>最近 12 小时</option>
+                </select>
+            </div>
+        </div>
+        <div class="heat-chart">
+            <div class="chart-wrapper" id="lineChart" aria-label="趋势图"></div>
+            <div class="heat-chart-empty" id="heat-chart-empty">这段时间没有读数，探头上报后这里会画出曲线。</div>
+        </div>
+    </section>
+
+</main>
+<script src="/platform/branding.js?v=20261222a"></script>
+<script src="app.js?v=c1207234428"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+/* 地图点状对象统一规范：类型色点 + 事件三角分级 + 状态描边 + 图例 */
+
+.ba-dot-wrap { background: none; border: 0; }
+
+.ba-dot {
+    position: relative;
+    display: block;
+    width: var(--ba-dot-size, 14px);
+    height: var(--ba-dot-size, 14px);
+    border-radius: 50%;
+    background: var(--ba-dot, #2F80ED);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+    box-sizing: content-box;
+}
+
+/* 事件：三角形（颜色按优先级 红/黄/绿 由 JS 传入） */
+.ba-tri-wrap {
+    position: relative;
+    display: block;
+    width: calc(var(--ba-dot-size, 14px) * 1.25);
+    height: calc(var(--ba-dot-size, 14px) * 1.25);
+}
+.ba-tri {
+    position: absolute;
+    inset: 0;
+    background: var(--ba-dot, #EB5757);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(15, 23, 42, 0.45));
+}
+.ba-tri.is-offline { opacity: 0.55; }
+.ba-tri.is-selected { filter: drop-shadow(0 0 2px #2F80ED) drop-shadow(0 1px 3px rgba(15, 23, 42, 0.45)); }
+
+/* 选中：外圈光环 */
+.ba-dot.is-selected {
+    box-shadow: 0 0 0 4px rgba(47, 128, 237, 0.35), 0 1px 3px rgba(15, 23, 42, 0.35);
+}
+/* 告警 / 需关注：状态描边，不改变类型颜色 */
+.ba-dot.is-alert {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+/* 离线 / 定位过期：降低不透明度 + 虚描边 */
+.ba-dot.is-offline {
+    opacity: 0.55;
+    border-style: dashed;
+}
+
+.ba-dot-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background: #0f172a;
+    color: #fff;
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.4);
+}
+
+/* 图例 */
+.ba-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    max-width: 360px;
+    padding: 6px 8px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 11px;
+    line-height: 1.4;
+    pointer-events: none;
+}
+.ba-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ba-legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+html[data-theme='dark'] .ba-legend { background: rgba(15, 23, 42, 0.9); border-color: #334155; color: #e2e8f0; }
+html[data-theme='dark'] .ba-dot {
+    border-color: #0b1220;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+html[data-theme='dark'] .ba-dot.is-selected {
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.45), 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+html[data-theme='dark'] .ba-dot.is-alert {
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45);
+}

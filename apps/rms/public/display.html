@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2d3c4c">
+    <title>调度状态展示</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/module-pages.css?v=20261209a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/topnav.js?v=c1207234428" defer></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app rms-display" data-brand-title-suffix>
+    <header class="workbar module-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a class="workbar-mark" href="/dashboard.php">AREON</a>
+            </div>
+            <div class="workbar-end">
+                <span id="header-clock" class="rd-clock">--:--:--</span>
+                <a class="workbar-link" href="/dashboard.php">工作台</a>
+                <span data-rms-theme-slot></span><span data-feed-bell></span>
+                <div class="rms-account">
+                    <button id="username-btn" type="button" class="rms-account-btn" title="账号与导航" aria-haspopup="true">
+                        <span id="header-username" class="rms-account-name">管理员</span>
+                        <span class="rms-account-caret" aria-hidden="true">▼</span>
+                    </button>
+                    <div id="user-dropdown" data-ptn="rms" class="rms-account-menu hidden">
+                        <button id="logout-btn" type="button" class="rms-account-logout">退出登录</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="rd-page">
+        <section class="work-panel rd-kpis" aria-label="关键指标">
+            <div class="rd-kpi is-online">
+                <span class="rd-kpi-label">在线</span>
+                <span id="stat-online-users" class="rd-kpi-value">0</span>
+            </div>
+            <div class="rd-kpi is-standby">
+                <span class="rd-kpi-label">待命</span>
+                <span id="stat-available-users" class="rd-kpi-value">0</span>
+            </div>
+            <div class="rd-kpi is-busy">
+                <span class="rd-kpi-label">响应中</span>
+                <span id="stat-busy-users" class="rd-kpi-value">0</span>
+            </div>
+            <div class="rd-kpi is-events">
+                <span class="rd-kpi-label">进行中事件</span>
+                <span id="stat-active-events" class="rd-kpi-value">0</span>
+            </div>
+        </section>
+
+        <div class="rd-grid">
+            <section class="work-panel rd-panel">
+                <div class="rd-panel-head">
+                    <h2>人员状态</h2>
+                    <div id="personnel-agency-filters" class="rd-btn-group">
+                        <button type="button" data-agency="" class="agency-filter-btn is-active">全部</button>
+                    </div>
+                </div>
+                <div id="personnel-list" class="rd-list"></div>
+            </section>
+
+            <section class="work-panel rd-panel rd-active">
+                <div class="rd-panel-head">
+                    <h2>进行中事件</h2>
+                </div>
+                <div id="admin-events-list" class="rd-list"></div>
+            </section>
+
+            <details class="work-panel rd-panel rd-done" open>
+                <summary class="rd-panel-head"><h2>已完成事件</h2></summary>
+                <div id="admin-completed-events-list" class="rd-list"></div>
+            </details>
+
+            <details class="work-panel rd-panel rd-stats" id="dw-stats" open>
+                <summary class="rd-panel-head"><h2>事件统计</h2></summary>
+                <div class="rd-stats-bar">
+                    <div class="rd-btn-group" id="chart-scope-tabs" role="tablist">
+                        <button type="button" class="dw-scope-tab is-active" data-scope="active">进行中</button>
+                        <button type="button" class="dw-scope-tab" data-scope="completed">已完成</button>
+                        <button type="button" class="dw-scope-tab" data-scope="all">全部</button>
+                    </div>
+                    <span class="rd-panel-note" id="chart-scope-meta">0 件</span>
+                </div>
+                <div class="rd-charts" id="dw-charts">
+                    <div class="rd-chart">
+                        <h3>类型分布</h3>
+                        <div id="chart-event-type" class="rd-chart-canvas"></div>
+                    </div>
+                    <div class="rd-chart">
+                        <h3>优先级</h3>
+                        <div id="chart-event-priority" class="rd-chart-canvas"></div>
+                    </div>
+                </div>
+                <div class="rd-empty hidden" id="dw-charts-empty">这个范围内还没有事件。</div>
+            </details>
+        </div>
+    </main>
+
+    <div id="drawer-event-detail" class="rd-drawer-wrap hidden" aria-hidden="true">
+        <div id="drawer-event-backdrop" class="rd-drawer-backdrop"></div>
+        <aside class="rd-drawer" role="dialog" aria-labelledby="ed-title">
+            <div class="rd-drawer-head">
+                <div>
+                    <div class="rd-drawer-kicker">事件详情</div>
+                    <h3 id="ed-title">—</h3>
+                </div>
+                <button type="button" id="btn-close-event-drawer" class="work-button small">关闭</button>
+            </div>
+            <div id="ed-body" class="rd-drawer-body">
+                <div class="rd-empty">正在读取…</div>
+            </div>
+        </aside>
+    </div>
+
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="/rms/socket.io/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js" integrity="sha384-BQKzmHvQLMCAnL3UtDBA1Al5tFjsCz1wrMlIUA1wkzo14DYkRWjywW+p9pCj0cwd" crossorigin="anonymous"></script>
+    <script src="js/display.js?v=c1207234428" defer></script>
+</body>
+</html>

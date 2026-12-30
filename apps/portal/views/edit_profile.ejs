@@ -1,0 +1,252 @@
+<%- include('partials/header') %>
+<style>
+    .portal-app main.profile-edit { max-width: 980px; }
+    .profile-edit .ep-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: start; margin-bottom: 16px; }
+    .profile-edit .ep-body { padding: 15px; }
+    .profile-edit .ep-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+    .profile-edit .ep-field { min-width: 0; margin-bottom: 14px; }
+    .profile-edit .work-form .ep-field .work-field { margin-bottom: 0; }
+    .profile-edit .ep-field .work-hint { margin-top: 4px; }
+    .profile-edit .work-field[readonly] { background: var(--work-subtle); box-shadow: none; color: var(--work-muted); }
+    .profile-edit input[type="file"].work-field { padding: 5px 6px; font-size: 13px; }
+    .profile-edit .ep-foot {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 15px;
+        border-top: 1px solid var(--work-line);
+        border-radius: 0 0 3px 3px;
+        background: var(--work-subtle);
+    }
+    .profile-edit .work-form .ep-foot .work-button { margin-top: 0; }
+    .profile-edit .ep-avatar img {
+        display: block;
+        width: 120px;
+        height: 120px;
+        margin: 0 auto 14px;
+        object-fit: cover;
+        border: 1px solid var(--work-line);
+        border-radius: 3px;
+        background: var(--work-subtle);
+    }
+    .profile-edit .ep-avatar .work-hint { margin: 6px 0 10px; }
+    .profile-edit .ep-count { margin-left: 6px; color: var(--work-muted); font-weight: 400; font-size: 12px; }
+    .profile-edit .ep-certs { margin: 0; padding: 0; list-style: none; }
+    .profile-edit .ep-certs li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 15px;
+        border-bottom: 1px solid var(--work-line-soft);
+    }
+    .profile-edit .ep-cert-name { font-weight: 600; overflow-wrap: anywhere; }
+    .profile-edit .ep-kind {
+        display: inline-block;
+        margin-right: 6px;
+        padding: 0 5px;
+        border: 1px solid var(--work-line);
+        border-radius: 2px;
+        color: var(--work-muted);
+        font-size: 11px;
+        font-weight: 400;
+        line-height: 16px;
+        vertical-align: 1px;
+    }
+    .profile-edit .ep-cert-meta { margin-top: 1px; color: var(--work-muted); font-size: 12px; }
+    .profile-edit .ep-status { flex: none; }
+    .profile-edit .ep-status.is-ok { background: var(--work-ok-bg); color: var(--work-good); }
+    .profile-edit .ep-status.is-warn { background: var(--work-warn-bg); color: var(--work-warn); }
+    .profile-edit .ep-status.is-off { background: var(--work-subtle); color: var(--work-muted); }
+    .profile-edit .ep-status.is-bad { background: var(--work-err-bg); color: var(--work-danger); }
+    .profile-edit .ep-empty { margin: 0; padding: 18px 15px; border-bottom: 1px solid var(--work-line-soft); color: var(--work-muted); font-size: 13px; }
+    .profile-edit .ep-none { padding: 28px 18px; color: var(--work-muted); }
+    .profile-edit .ep-submit > summary {
+        padding: 10px 15px;
+        color: var(--work-link);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .profile-edit .ep-submit[open] > summary { border-bottom: 1px solid var(--work-line-soft); }
+    .profile-edit .work-form label.ep-check {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 6px 0 0;
+        color: var(--work-text);
+        font-weight: 400;
+        cursor: pointer;
+    }
+    .profile-edit .ep-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--work-primary); }
+    @media (max-width: 760px) {
+        .profile-edit .ep-grid { grid-template-columns: 1fr; }
+        .profile-edit .ep-side { grid-row: 1; }
+        .profile-edit .ep-avatar { display: flex; align-items: flex-start; gap: 14px; }
+        .profile-edit .ep-avatar img { width: 84px; height: 84px; margin: 0; flex: none; }
+        .profile-edit .ep-avatar form { flex: 1 1 auto; min-width: 0; }
+    }
+    @media (max-width: 560px) {
+        .profile-edit .ep-row { grid-template-columns: 1fr; }
+        .profile-edit .ep-body { padding: 13px 12px 2px; }
+        .profile-edit .ep-foot { padding-inline: 12px; }
+        .profile-edit .ep-foot .work-button { flex: 1 1 auto; min-height: 38px; }
+        .profile-edit .ep-certs li { padding-inline: 12px; }
+    }
+</style>
+<main class="work-page profile-edit">
+    <header class="work-page-header"><h1 class="work-title">我的资料</h1></header>
+
+    <% if (msg) { %>
+    <p class="work-message <%= msgOk === false ? 'is-error' : 'is-success' %>" role="<%= msgOk === false ? 'alert' : 'status' %>"><%= msg %></p>
+    <% } %>
+
+    <% if (!vol) { %>
+    <div class="work-panel">
+        <p class="ep-none">这个账号还没有绑定队员档案，暂时没有可维护的资料。请管理员在「人员与证件」里为你绑定。</p>
+    </div>
+    <% } else { %>
+    <%
+    var statusClass = { active: 'is-ok', pending: 'is-warn', suspended: 'is-off', revoked: 'is-bad' };
+    %>
+    <div class="ep-grid">
+        <section class="work-panel ep-main">
+            <h2 class="work-panel-title">账号与联系方式</h2>
+            <form method="POST" action="/edit_profile.php" class="work-form">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <input type="hidden" name="update_profile" value="1">
+                <div class="ep-body">
+                    <div class="ep-row">
+                        <div class="ep-field">
+                            <label for="ep-username">登录账号</label>
+                            <input type="text" id="ep-username" name="username" class="work-field" value="<%= user.username %>" maxlength="64" autocomplete="username" required>
+                            <span class="work-hint">改了之后要用新账号重新登录。</span>
+                        </div>
+                        <div class="ep-field">
+                            <label for="ep-phone">手机号</label>
+                            <input type="text" id="ep-phone" class="work-field" value="<%= vol.phone || '' %>" placeholder="未登记" readonly>
+                            <span class="work-hint">由管理员维护，需要更改请联系管理员。</span>
+                        </div>
+                    </div>
+                    <div class="ep-row">
+                        <div class="ep-field">
+                            <label for="ep-email">邮箱</label>
+                            <input type="email" id="ep-email" name="email" class="work-field" value="<%= vol.email || '' %>" maxlength="128" placeholder="name@example.com" autocomplete="email">
+                        </div>
+                        <div class="ep-field">
+                            <label for="ep-wechat">微信</label>
+                            <input type="text" id="ep-wechat" name="wechat" class="work-field" value="<%= vol.wechat || '' %>" maxlength="64">
+                        </div>
+                    </div>
+                    <div class="ep-row">
+                        <div class="ep-field">
+                            <label for="ep-ec">紧急联系人</label>
+                            <input type="text" id="ep-ec" name="emergency_contact" class="work-field" value="<%= vol.emergency_contact || '' %>" maxlength="64">
+                        </div>
+                        <div class="ep-field">
+                            <label for="ep-ep">紧急联系人电话</label>
+                            <input type="text" id="ep-ep" name="emergency_phone" class="work-field" value="<%= vol.emergency_phone || '' %>" maxlength="20" inputmode="tel">
+                        </div>
+                    </div>
+                </div>
+                <div class="ep-foot">
+                    <button type="submit" class="work-button primary">保存资料</button>
+                </div>
+            </form>
+        </section>
+
+        <aside class="work-panel ep-side">
+            <h2 class="work-panel-title">头像</h2>
+            <div class="ep-body ep-avatar">
+                <img src="<%= avatarSrc %>" alt="当前头像">
+                <form method="POST" action="/edit_profile.php" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                    <input type="hidden" name="update_avatar" value="1">
+                    <input type="file" name="avatar_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="work-field" aria-label="选择头像图片" required>
+                    <span class="work-hint">JPG 或 PNG，不超过 8MB。</span>
+                    <button type="submit" class="work-button block">上传头像</button>
+                </form>
+            </div>
+        </aside>
+    </div>
+
+    <section class="work-panel ep-certs-panel">
+        <h2 class="work-panel-title">资质<span class="ep-count"><%= certs.length ? certs.length + ' 项' : '' %></span></h2>
+        <% if (certs.length) { %>
+        <ul class="ep-certs">
+            <% certs.forEach(function (c) { %>
+            <li>
+                <div>
+                    <div class="ep-cert-name"><span class="ep-kind"><%= c.type === 'internal' ? '队内' : '通用' %></span><%= c.cert_name %></div>
+                    <div class="ep-cert-meta">签发 <%= c.issue_date || '—' %>，<%= c.expiry_date ? ('有效期至 ' + c.expiry_date) : '长期有效' %></div>
+                </div>
+                <span class="work-badge ep-status <%= statusClass[String(c.cert_status || '').trim().toLowerCase()] || 'is-ok' %>"><%= c.statusLabel %></span>
+            </li>
+            <% }) %>
+        </ul>
+        <% } else { %>
+        <p class="ep-empty">还没有资质记录。点下面的“提交新资质”上传第一份证书。</p>
+        <% } %>
+
+        <details class="ep-submit"<%= certs.length ? '' : ' open' %>>
+            <summary>提交新资质</summary>
+            <form method="POST" action="/edit_profile.php" enctype="multipart/form-data" class="work-form">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <input type="hidden" name="add_cert" value="1">
+                <div class="ep-body">
+                    <div class="ep-row">
+                        <div class="ep-field">
+                            <label for="ep-cert-type">资质类型</label>
+                            <select id="ep-cert-type" name="type" class="work-field">
+                                <option value="internal">队内技能资质</option>
+                                <option value="external">通用外部资质</option>
+                            </select>
+                        </div>
+                        <div class="ep-field">
+                            <label for="ep-cert-name">资质名称</label>
+                            <input type="text" id="ep-cert-name" name="cert_name" class="work-field" maxlength="255" required>
+                        </div>
+                    </div>
+                    <div class="ep-row">
+                        <div class="ep-field">
+                            <label for="ep-cert-issue">签发日期</label>
+                            <input type="date" id="ep-cert-issue" name="issue_date" class="work-field" required>
+                        </div>
+                        <div class="ep-field">
+                            <label for="ep-cert-expiry">有效截止日期</label>
+                            <input type="date" id="ep-cert-expiry" name="expiry_date" class="work-field" required>
+                            <label class="ep-check">
+                                <input type="checkbox" name="permanent" id="ep-cert-permanent" value="1">
+                                长期有效，不设截止日期
+                            </label>
+                        </div>
+                    </div>
+                    <div class="ep-field">
+                        <label for="ep-cert-img">证书照片</label>
+                        <input type="file" id="ep-cert-img" name="cert_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="work-field">
+                        <span class="work-hint">选填。JPG 或 PNG。</span>
+                    </div>
+                </div>
+                <div class="ep-foot">
+                    <button type="submit" class="work-button primary">提交待核实</button>
+                    <span class="work-hint">管理员核实后才会生效。</span>
+                </div>
+            </form>
+        </details>
+    </section>
+    <% } %>
+</main>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var cb = document.getElementById('ep-cert-permanent');
+    var input = document.getElementById('ep-cert-expiry');
+    if (!cb || !input) return;
+    function sync() {
+        input.disabled = cb.checked;
+        if (cb.checked) input.value = '';
+    }
+    cb.addEventListener('change', sync);
+    sync();
+})();
+</script>
+<%- include('partials/footer') %>

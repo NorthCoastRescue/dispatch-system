@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2d3c4c">
+    <title>呼叫详情</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/device/media-preview.css?v=20261222a">
+    <link rel="stylesheet" href="/rms/css/personnel-detail.css?v=20261221a">
+    <link rel="stylesheet" href="/rms/css/event-detail.css?v=20261230a">
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <script src="/platform/theme.js?v=c1207234428"></script>
+    <script src="/platform/pagenav.js?v=20261116a" defer></script>
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="work-app record-page ed-page">
+    <header class="workbar module-bar">
+        <div class="workbar-inner">
+            <div class="workbar-start">
+                <a class="workbar-mark" href="/dashboard.php">AREON</a>
+                <span class="workbar-section">呼叫详情</span>
+            </div>
+            <div class="workbar-end">
+                <button type="button" id="ed-back" class="workbar-link" title="返回来处">‹ 返回</button>
+                <a class="workbar-link" href="/rms/dispatch.html">调度台</a>
+                <span data-rms-theme-slot></span><span data-feed-bell></span>
+            </div>
+        </div>
+    </header>
+
+    <main class="work-page rec-page">
+        <header class="work-page-header rec-head">
+            <div class="rec-head-main">
+                <div class="rec-head-text">
+                    <h1 id="ed-title" class="work-title">呼叫详情</h1>
+                    <div class="rec-head-meta"><span id="ed-hero-status"></span><span id="ed-priority" class="ed-prio"></span><span id="ed-tags" class="rec-tags"></span></div>
+                    <p id="ed-sub" class="work-subtitle"></p>
+                </div>
+            </div>
+            <div class="rec-head-actions">
+                <span id="ed-updated" class="rec-updated"></span>
+                <a id="ed-location" class="work-button small" href="/rms/dispatch.html" hidden>查看位置</a>
+                <button type="button" id="ed-complete" class="work-button small" hidden>标记完成</button>
+                <button type="button" id="ed-reopen" class="work-button small" hidden>重新打开</button>
+                <button type="button" id="ed-refresh" class="work-button small" title="重新读取呼叫数据">刷新</button>
+            </div>
+        </header>
+
+        <div id="ed-loading" class="rec-state">正在读取呼叫详情…</div>
+
+        <div id="ed-error" class="work-message is-error rec-error" hidden>
+            <p id="ed-error-text">呼叫不存在或没有查看权限。</p>
+            <button type="button" class="work-button small" id="ed-error-back">返回调度台</button>
+        </div>
+
+        <div id="ed-content" class="rec-grid" hidden>
+            <div class="rec-col">
+                <section class="work-panel" id="ed-edit-panel" hidden aria-label="事件编辑">
+                    <div class="work-panel-title rec-title-bar">
+                        <h2>事件编辑</h2>
+                        <span class="rec-title-actions">
+                            <button type="button" id="ed-lock" class="work-button small" hidden>解锁编辑</button>
+                        </span>
+                    </div>
+                    <div class="rec-body">
+                        <p id="ed-locked-hint" class="ed-locked-hint">详情已锁定。点击“解锁编辑”可修改事件地点、联系方式、详细情况、优先级和备注。</p>
+                        <form id="ed-edit-form" class="ed-edit-form" hidden>
+                            <label for="ed-edit-title">事件地点</label>
+                            <input type="text" id="ed-edit-title" class="work-field" placeholder="如：地点名称">
+                            <label for="ed-edit-contact">联系方式</label>
+                            <input type="text" id="ed-edit-contact" class="work-field" placeholder="如：13800138000">
+                            <div id="ed-edit-contact-tel" class="ed-tel"></div>
+                            <label for="ed-edit-details">详细情况</label>
+                            <textarea id="ed-edit-details" rows="3" class="work-field" placeholder="伤情、人数、现场情况等"></textarea>
+                            <label for="ed-edit-priority">优先级</label>
+                            <select id="ed-edit-priority" class="work-field">
+                                <option value="1">高优先级</option>
+                                <option value="2">中优先级</option>
+                                <option value="3">低优先级</option>
+                            </select>
+                            <label for="ed-edit-remark">备注</label>
+                            <textarea id="ed-edit-remark" rows="2" class="work-field" placeholder="调度备注，可不填"></textarea>
+                            <div class="ed-edit-foot">
+                                <button type="submit" id="ed-save" class="work-button primary">保存修改</button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <section class="work-panel" id="ed-units-panel" hidden aria-label="单位派遣">
+                    <h2 class="work-panel-title">单位派遣</h2>
+                    <div class="rec-body">
+                        <div id="ed-unit-dispatch-bar" class="ed-dispatch-bar" hidden>
+                            <select id="ed-unit-select" class="work-field"><option value="">没有可派遣的单位</option></select>
+                            <button type="button" id="ed-unit-dispatch" class="work-button">派遣单位</button>
+                        </div>
+                        <div id="ed-member-assign-bar" class="ed-dispatch-bar" hidden>
+                            <select id="ed-member-select" class="work-field"><option value="">没有可指派的成员</option></select>
+                            <button type="button" id="ed-member-assign" class="work-button">直接指派</button>
+                        </div>
+                        <div id="ed-unit-list" class="ed-unit-list"></div>
+                        <div id="ed-responder-list" class="ed-unit-list"></div>
+                    </div>
+                </section>
+
+                <section class="work-panel" aria-label="现场情况">
+                    <h2 class="work-panel-title">现场情况</h2>
+                    <div class="rec-body">
+                        <dl class="pd-kv" id="ed-details"></dl>
+                        <div class="ed-remark" id="ed-remark" hidden></div>
+                    </div>
+                </section>
+
+                <section class="work-panel" id="ed-map-panel" aria-label="事件地图" hidden>
+                    <h2 class="work-panel-title">事件地图</h2>
+                    <div class="rec-body">
+                        <div id="ed-map" class="ed-map"></div>
+                    </div>
+                </section>
+
+                <section class="work-panel" id="ed-alarms-panel" aria-label="关联视频报警" hidden>
+                    <h2 class="work-panel-title">关联视频报警</h2>
+                    <div class="rec-body">
+                        <div id="ed-alarms" class="ed-alarm-list"></div>
+                    </div>
+                </section>
+
+                <section class="work-panel" aria-label="操作时间线">
+                    <h2 class="work-panel-title">操作时间线</h2>
+                    <div class="rec-body">
+                        <div id="ed-timeline" class="ed-timeline"></div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="rec-col">
+                <section class="work-panel" aria-label="基本信息">
+                    <h2 class="work-panel-title">基本信息</h2>
+                    <dl class="pd-kv" id="ed-basic"></dl>
+                </section>
+
+                <section class="work-panel" aria-label="时间节点">
+                    <h2 class="work-panel-title">时间节点</h2>
+                    <dl class="pd-kv" id="ed-times"></dl>
+                </section>
+
+                <section class="work-panel" aria-label="关联人员">
+                    <h2 class="work-panel-title">关联人员</h2>
+                    <div id="ed-personnel"></div>
+                </section>
+
+                <section class="work-panel" aria-label="表单记录">
+                    <div class="work-panel-title rec-title-bar">
+                        <h2>表单记录</h2>
+                        <span id="ed-forms-actions" class="rec-title-actions"></span>
+                    </div>
+                    <div id="ed-forms"><p class="pd-empty">正在读取…</p></div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+    <script src="/platform/position-track.js?v=20261228a"></script>
+    <script src="/device/player-core.js?v=20261213c"></script>
+    <script src="/device/media-preview.js?v=20261222c"></script>
+    <script src="/rms/socket.io/socket.io.js"></script>
+    <script src="/rms/js/event-detail.js?v=20261230a" defer></script>
+</body>
+</html>

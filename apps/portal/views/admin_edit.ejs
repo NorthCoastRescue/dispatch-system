@@ -1,0 +1,1481 @@
+<%- include('partials/header', {
+    pageBackHref: (typeof mode !== 'undefined' && vol && (mode === 'edit_vol' || mode === 'account'))
+        ? 'admin_edit.php?tab=people'
+        : (typeof mode !== 'undefined' && mode === 'edit_cert' && cert ? ('?edit_id=' + vid + '#vol-certs') : ''),
+    pageBackFrom: (typeof mode !== 'undefined' && mode === 'edit_cert' && cert) ? ('?edit_id=' + vid + '#vol-certs') : '',
+    pageBackTitle: (typeof mode !== 'undefined' && mode === 'edit_cert' && cert) ? '返回档案' : '返回人员列表'
+}) %>
+<style>
+    .people-workspace { max-width: 1300px; }
+    .people-workspace .pn-pagebar { margin: 0 0 12px; padding: 0; border: 0; }
+    .people-workspace .work-title small { margin-left: 8px; color: var(--work-muted); font: 400 14px var(--work-mono); }
+    .people-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .people-workspace .admin-tabs { margin-bottom: 16px; }
+    .admin-pane { display: none; }
+    .admin-pane.active { display: block; }
+
+    .people-panel { margin: 0 0 16px; }
+    .people-panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+    .people-panel-title small { color: var(--work-muted); font-size: 12px; font-weight: 400; }
+    .people-panel-body { padding: 14px 15px; }
+    .people-panel-body > :last-child { margin-bottom: 0; }
+    .people-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 15px; border-top: 1px solid var(--work-line); border-radius: 0 0 3px 3px; background: var(--work-subtle); }
+    .people-panel-foot .people-note { flex: 1 1 240px; }
+    .people-lead { margin: 0 0 12px; color: var(--work-muted); font-size: 13px; }
+    .people-note { margin: 0; color: var(--work-muted); font-size: 12px; }
+    .people-note.is-warn { color: var(--work-warn); }
+    .people-note code { color: var(--work-text); font: 12px var(--work-mono); }
+    .people-muted { color: var(--work-muted); }
+    .people-mono { font: 12px var(--work-mono); }
+
+    .people-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+    .people-field > span { color: var(--work-text); font-size: 13px; font-weight: 600; }
+    .people-field > span em { color: var(--work-muted); font-style: normal; font-weight: 400; }
+    .people-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .people-grid .is-wide { grid-column: 1 / -1; }
+    .people-workspace .work-field:disabled { background: var(--work-subtle); color: var(--work-muted); box-shadow: none; cursor: not-allowed; }
+    .people-check { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; cursor: pointer; }
+    .people-check input { margin: 0; }
+    .people-file { max-width: 100%; color: var(--work-muted); font: 12px var(--work-font); }
+    .people-file::file-selector-button { margin-right: 8px; padding: 3px 10px; border: 1px solid var(--work-input); border-radius: 3px; background: linear-gradient(var(--work-btn-top), var(--work-btn-bottom)); color: var(--work-text); font: 12px var(--work-font); cursor: pointer; }
+    .people-file::file-selector-button:hover { background: var(--work-btn-hover); }
+
+    .people-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0; }
+    .people-inline .people-field { flex: 1 1 200px; }
+    .people-inline .people-field.is-narrow { flex: 0 1 180px; }
+    .people-inline .work-button { min-height: 34px; }
+    .people-inline + .people-note, .people-buttons + .people-note { margin-top: 10px; }
+    .people-inline .people-field { max-width: 360px; }
+    .people-field + .people-note { margin-top: 6px; }
+    .people-grid > .people-check { align-self: end; min-height: 34px; }
+    .people-panel-body + .work-table-wrap, .people-panel-body + .people-empty { border-top: 1px solid var(--work-line); }
+    .people-cancel { margin-top: 8px; }
+    .people-workspace .people-cards { min-width: 860px; }
+
+    .people-workspace .people-table { min-width: 640px; }
+    .people-workspace .people-table td { white-space: nowrap; }
+    .people-workspace .people-table td.people-actions,
+    .people-workspace .people-table th.people-actions { text-align: right; white-space: nowrap; }
+    .people-actions-in { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .people-actions-in form { display: inline-flex; margin: 0; }
+    .people-workspace .people-table a:not(.work-button) { color: var(--work-link); }
+    .people-row-form { display: flex; align-items: center; gap: 6px; margin: 0; }
+    .people-row-form .work-field { flex: 1 1 150px; width: auto; min-width: 110px; max-width: 260px; min-height: 28px; padding: 3px 7px; font-size: 13px; }
+    .people-empty { margin: 0; padding: 22px 15px; color: var(--work-muted); font-size: 13px; text-align: center; }
+
+    .people-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 10px 12px;
+        padding: 10px 15px;
+        border-bottom: 1px solid var(--work-line);
+        background: var(--work-subtle);
+    }
+    .people-tool { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+    .people-tool > span { color: var(--work-muted); font-size: 12px; font-weight: 600; }
+    .people-tool .work-field { min-width: 150px; min-height: 32px; padding: 3px 8px; font-size: 13px; }
+    .people-tool-search { flex: 1 1 220px; }
+    .people-tool-search .work-field { width: 100%; }
+    .people-filter-count { align-self: center; color: var(--work-muted); font-size: 12px; }
+    .people-toolbar .work-button { min-height: 32px; margin-left: auto; }
+
+    .people-state, .id-badge {
+        display: inline-block;
+        padding: 0 5px;
+        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+        border-radius: 2px;
+        background: var(--work-subtle);
+        color: var(--work-muted);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 17px;
+        white-space: nowrap;
+        vertical-align: 1px;
+    }
+    .people-state.is-good, .id-badge-bound { background: var(--work-ok-bg); color: var(--work-good); }
+    .people-state.is-warn { background: var(--work-warn-bg); color: var(--work-warn); }
+    .people-state.is-bad, .id-badge-lost { background: var(--work-err-bg); color: var(--work-danger); }
+    .people-state.is-info { background: var(--work-info-bg); color: var(--work-link); }
+    .people-state + .people-state { margin-left: 4px; }
+
+    .people-workspace .work-button.people-del { color: var(--work-danger); }
+    .people-workspace .work-button.people-del:hover { border-color: color-mix(in srgb, var(--work-danger) 50%, var(--work-input)); background: var(--work-err-bg); }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+    .stat-card { position: relative; display: block; padding: 10px 14px 10px 17px; border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-panel); box-shadow: var(--work-shadow); color: var(--work-text); text-decoration: none; }
+    .stat-card::before { content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 3px; border-radius: 3px 0 0 3px; background: var(--work-input); }
+    a.stat-card:hover { border-color: var(--work-input); background: var(--work-hover); color: var(--work-text); text-decoration: none; }
+    .stat-card .stat-label { display: block; color: var(--work-muted); font-size: 12px; }
+    .stat-card .stat-value { display: block; margin: 1px 0 0; font: 600 22px/1.3 var(--work-font); }
+    .stat-card .stat-hint { display: block; color: var(--work-muted); font-size: 12px; }
+    .stat-card.is-danger::before { background: var(--work-danger); }
+    .stat-card.is-warn::before { background: var(--work-warn); }
+    .stat-card.is-info::before { background: var(--work-primary); }
+    .stat-card.is-danger.has-value .stat-value { color: var(--work-danger); }
+    .stat-card.is-warn.has-value .stat-value { color: var(--work-warn); }
+    .people-workspace .people-bucket { margin-bottom: 12px; }
+    .people-workspace .people-bucket > summary small { margin-left: 4px; color: var(--work-muted); font-weight: 400; }
+    .people-workspace .people-bucket > .people-empty { padding: 12px 14px; text-align: left; }
+
+    .people-profile { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding: 16px 15px; }
+    .people-photo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .people-photo img, .people-photo-empty { box-sizing: border-box; width: 120px; height: 120px; border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-subtle); object-fit: cover; }
+    .people-photo-empty { display: grid; place-items: center; color: var(--work-muted); font-size: 40px; font-weight: 600; }
+    .people-photo > div { display: flex; flex-direction: column; gap: 6px; }
+    .people-form-foot { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+    .people-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 18px; margin: 0; padding: 12px 15px; font-size: 13px; }
+    .people-facts dt { color: var(--work-muted); }
+    .people-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .people-facts + .people-panel-body, .people-facts + form { border-top: 1px solid var(--work-line-soft); }
+    .people-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .people-buttons form { margin: 0; }
+    .people-narrow { max-width: 760px; }
+    .people-cert-photo { display: inline-block; max-width: 100%; }
+    .people-cert-photo img { display: block; max-width: 100%; max-height: 220px; border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-subtle); object-fit: contain; }
+    .people-totp { display: block; margin: 0 0 10px; padding: 6px; border: 1px solid var(--work-line); background: #fff; }
+    .people-secret { margin: 0 0 12px; font: 13px var(--work-mono); overflow-wrap: anywhere; }
+
+    .people-danger { border-color: color-mix(in srgb, var(--work-danger) 40%, var(--work-line)); }
+    .people-danger > .work-panel-title { border-bottom-color: color-mix(in srgb, var(--work-danger) 30%, var(--work-line)); background: var(--work-err-bg); color: var(--work-danger); }
+    .people-danger-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 15px; }
+    .people-danger-row + .people-danger-row { border-top: 1px solid var(--work-line-soft); }
+    .people-danger-row strong { display: block; font-size: 13px; font-weight: 600; }
+    .people-danger-row p { margin: 2px 0 0; color: var(--work-muted); font-size: 12px; }
+    .people-danger-row form { flex: none; margin: 0; }
+
+    .people-notice { margin: 0 0 16px; padding: 12px 15px; border: 1px solid color-mix(in srgb, var(--work-warn) 45%, var(--work-line)); border-radius: 3px; background: var(--work-warn-bg); }
+    .people-notice h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+    .people-notice p { margin: 0; font-size: 13px; }
+    .people-notice .people-note { margin-top: 8px; }
+    .people-copy { display: flex; gap: 8px; margin-top: 10px; }
+    .people-copy .work-field { flex: 1; font: 13px var(--work-mono); }
+
+    .qr-modal { display: none; }
+    .qr-modal.show { display: flex; }
+    .qr-box .work-modal-body { padding-bottom: 14px; text-align: center; }
+    .qr-meta { margin: 0 0 12px; font-size: 13px; }
+    .qr-box img { display: block; box-sizing: content-box; width: 240px; height: 240px; margin: 0 auto; padding: 8px; border: 1px solid var(--work-line); border-radius: 3px; background: #fff; }
+    .qr-url { margin: 10px 0 0; color: var(--work-muted); font: 12px var(--work-mono); word-break: break-all; }
+    .reauth-error { margin: -4px 0 12px; color: var(--work-danger); font-size: 13px; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .admin-pane.active { animation: work-reveal 160ms ease-out both; }
+    }
+
+    @media print {
+        body * { visibility: hidden; }
+        .qr-box, .qr-box * { visibility: visible; }
+        .qr-box { position: absolute; top: 0; left: 0; border: 0; box-shadow: none; }
+        .qr-box .qr-actions { display: none; }
+    }
+
+    @media (max-width: 860px) {
+        .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .people-profile { grid-template-columns: 1fr; gap: 14px; }
+        .people-photo { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+        .people-photo img, .people-photo-empty { width: 88px; height: 88px; font-size: 30px; }
+        .people-photo > div { flex: 1 1 200px; min-width: 0; }
+    }
+
+    @media (max-width: 640px) {
+        .people-workspace .admin-tabs { flex-wrap: nowrap; }
+        .people-workspace .admin-tab { padding: 7px 10px; white-space: nowrap; }
+        .portal-app .people-workspace .admin-tab small { display: none; }
+        .people-tool, .people-tool-search { flex: 1 1 100%; }
+        .people-tool .work-field { width: 100%; }
+        .people-toolbar .work-button { width: 100%; margin-left: 0; min-height: 38px; }
+        .people-filter-count { align-self: flex-start; }
+        .people-grid { grid-template-columns: 1fr; }
+        .people-inline .people-field, .people-inline .people-field.is-narrow { flex: 1 1 100%; max-width: none; }
+        .people-inline .work-button { flex: 1 1 100%; min-height: 38px; }
+        .people-form-foot .work-button, .people-panel-foot .work-button { min-height: 38px; }
+        .people-danger-row { flex-direction: column; align-items: stretch; }
+        .people-danger-row .work-button { width: 100%; min-height: 38px; }
+        .people-copy { flex-direction: column; }
+    }
+</style>
+<main class="work-page people-workspace">
+    <% var certStateClass = { active: 'is-good', pending: 'is-warn', suspended: '', revoked: 'is-bad' }; %>
+    <% if (msg) { %><div class="work-message <%= msgOk === false ? 'is-error' : 'is-success' %>"><%= msg %></div><% } %>
+    <% if (typeof accountInitNotice !== 'undefined' && accountInitNotice) { %>
+    <div class="people-notice">
+        <h2>账号初始化链接只显示这一次，请立即复制发给本人</h2>
+        <p>
+            成员 <strong><%= accountInitNotice.memberName || '—' %></strong>，
+            登录名 <strong><%= accountInitNotice.username %></strong>，
+            有效期至 <%= accountInitNotice.expiresAtText || accountInitNotice.expiresAt || '—' %>
+        </p>
+        <div class="people-copy">
+            <input id="init-link" class="work-field" readonly value="<%= accountInitNotice.url %>">
+            <button type="button" id="init-copy" class="work-button primary">复制链接</button>
+        </div>
+        <p class="people-note">本人打开链接后自己设置密码。链接只能用一次，过期后需要重新发放；操作日志里不会记录这个链接。</p>
+    </div>
+    <script nonce="<%= cspNonce %>">
+    (function () {
+        var btn = document.getElementById('init-copy');
+        var input = document.getElementById('init-link');
+        if (!btn || !input) return;
+        btn.addEventListener('click', function () {
+            var url = input.value;
+            try { url = new URL(url, location.origin).href; } catch (e) {}
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () { btn.textContent = '已复制'; });
+            } else {
+                input.select();
+                document.execCommand('copy');
+                btn.textContent = '已复制';
+            }
+        });
+    })();
+    </script>
+    <% } %>
+    <% if (typeof groupScoped !== 'undefined' && groupScoped) { %>
+    <div class="work-message">
+        <%= (typeof scopedAgencyList !== 'undefined' && scopedAgencyList && scopedAgencyList.length)
+            ? ('你只能查看和管理「' + scopedAgencyList.join('、') + '」的成员。')
+            : '你的账号还没绑定可管理的单位，暂时看不到成员。请联系管理员设置。' %>
+    </div>
+    <% } %>
+
+    <% if (mode === 'edit_vol' && vol) { %>
+        <div class="pn-pagebar">
+            <nav class="pn-crumbs" aria-label="面包屑">
+                <a href="dashboard.php">工作台</a><span class="pn-sep">/</span>
+                <a href="admin_edit.php?tab=people">人员与证件</a><span class="pn-sep">/</span>
+                <span aria-current="page">成员档案</span>
+            </nav>
+        </div>
+        <header class="work-page-header">
+            <h1 class="work-title"><%= vol.name %><small><%= vol.badge_number %></small></h1>
+            <% if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { %>
+            <div class="people-head-actions"><a class="work-button" href="?account_id=<%= vol.id %>">登录账号</a></div>
+            <% } %>
+        </header>
+        <nav class="admin-tabs" role="tablist">
+            <button type="button" class="admin-tab active" data-pane="vol-base">基础信息</button>
+            <button type="button" class="admin-tab" data-pane="vol-certs">资质证书<small><%= certs.length %></small></button>
+        </nav>
+        <div id="vol-base" class="admin-pane active">
+            <form method="POST" action="/admin_edit.php" enctype="multipart/form-data" data-pn-guard>
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <input type="hidden" name="vid" value="<%= vol.id %>">
+                <input type="hidden" name="update_base" value="1">
+                <section class="work-panel people-panel">
+                    <h2 class="work-panel-title">基本资料</h2>
+                    <div class="people-profile">
+                        <div class="people-photo">
+                            <% if (vol.avatar_url) { %>
+                            <img src="<%= /^https?:\/\//i.test(String(vol.avatar_url)) ? vol.avatar_url : vol.avatar_src %>" alt="当前头像" width="120" height="120">
+                            <% } else { %>
+                            <span class="people-photo-empty" aria-hidden="true"><%= String(vol.name || '?').slice(0, 1) %></span>
+                            <% } %>
+                            <div>
+                                <label class="people-field"><span><%= vol.avatar_url ? '更换头像' : '上传头像' %></span>
+                                    <input type="file" name="avatar_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="people-file">
+                                </label>
+                                <span class="people-note">JPG 或 PNG，不选文件就保留原头像。</span>
+                            </div>
+                        </div>
+                        <div class="people-grid">
+                            <label class="people-field"><span>入队日期</span><input type="date" name="join_date" value="<%= vol.join_date || '' %>" class="work-field"></label>
+                            <label class="people-field"><span>在职状态</span>
+                                <select name="status" class="work-field">
+                                    <option value="active" <%= vol.status === 'active' ? 'selected' : '' %>>在职</option>
+                                    <option value="inactive" <%= vol.status === 'inactive' ? 'selected' : '' %>>离队</option>
+                                </select>
+                            </label>
+                            <label class="people-field"><span>手机号</span><input type="text" name="phone" value="<%= vol.phone || '' %>" placeholder="13800138000" class="work-field" maxlength="20" inputmode="numeric" autocomplete="tel"></label>
+                            <label class="people-field"><span>微信</span><input type="text" name="wechat" value="<%= vol.wechat || '' %>" class="work-field" maxlength="64"></label>
+                            <label class="people-field"><span>邮箱</span><input type="email" name="email" value="<%= vol.email || '' %>" placeholder="name@example.com" class="work-field" maxlength="128"></label>
+                            <label class="people-field"><span>血型</span><input type="text" name="blood_type" value="<%= vol.blood_type || '' %>" placeholder="如 O 型" class="work-field"></label>
+                            <label class="people-field"><span>紧急联系人</span><input type="text" name="emergency_contact" value="<%= vol.emergency_contact || '' %>" class="work-field" maxlength="64"></label>
+                            <label class="people-field"><span>紧急联系人电话</span><input type="text" name="emergency_phone" value="<%= vol.emergency_phone || '' %>" class="work-field" maxlength="20" inputmode="tel"></label>
+                            <p class="people-note is-wide">在职状态只影响档案和调度，不会启用或禁用登录账号；账号启停到“登录账号”里单独操作。</p>
+                        </div>
+                    </div>
+                </section>
+                <section class="work-panel people-panel">
+                    <h2 class="work-panel-title">组织与证件</h2>
+                    <div class="people-panel-body people-grid">
+                        <label class="people-field"><span>组织归属</span>
+                    <select name="org_scope" class="work-field"<%= (typeof scopedAgencyList !== 'undefined' && scopedAgencyList && scopedAgencyList.length === 1) ? ' disabled' : '' %>>
+                        <%
+                            var unitRows = (typeof units !== 'undefined' && units && units.rows) ? units.rows : [];
+                            var branchRows = (typeof branches !== 'undefined' && branches) ? branches : [];
+                            var siteRows = (typeof sites !== 'undefined' && sites) ? sites : [];
+                            var scopedList = (typeof scopedAgencyList !== 'undefined' && scopedAgencyList) ? scopedAgencyList : null;
+                            var currentScope = vol.agency_id ? ('agency:' + vol.agency_id)
+                                : (vol.site_id ? ('site:' + vol.site_id) : (vol.branch_id ? ('branch:' + vol.branch_id) : ''));
+                            var orgOpts = [];
+                            if (!scopedList) {
+                                branchRows.forEach(function (b) { orgOpts.push({ v: 'branch:' + b.id, label: '直属 ' + b.name }); });
+                                siteRows.forEach(function (s) {
+                                    if (!s.enabled) return;
+                                    orgOpts.push({ v: 'site:' + s.id, label: s.name + '（' + s.branchName + ' / 站点）' });
+                                });
+                            }
+                            unitRows.forEach(function (u) {
+                                if (!u.enabled) return;
+                                if (scopedList && scopedList.indexOf(u.name) === -1) return;
+                                orgOpts.push({ v: 'agency:' + u.id, label: u.name + (u.siteName ? '（' + u.siteName + '）' : (u.branchName ? '（' + u.branchName + '）' : '')) });
+                            });
+                            var hasCurrent = orgOpts.some(function (o) { return o.v === currentScope; });
+                            if (currentScope && !hasCurrent) {
+                                orgOpts.unshift({ v: currentScope, label: (vol.agency || '当前归属') });
+                            }
+                            orgOpts.forEach(function (o) {
+                        %>
+                        <option value="<%= o.v %>" <%= currentScope === o.v ? 'selected' : '' %>><%= o.label %></option>
+                        <% }) %>
+                    </select>
+                        </label>
+                        <label class="people-field"><span>调整原因 <em>选填，转隶时记录</em></span>
+                            <input type="text" name="transfer_reason" class="work-field" maxlength="255" placeholder="如：岗位调整">
+                        </label>
+                        <% if (!unitRows.length && !branchRows.length) { %>
+                        <p class="people-note is-warn is-wide">还没有分局和单位，先到“人员与证件 → 组织与单位”里添加。</p>
+                        <% } %>
+                        <div class="people-field is-wide"><span>实体证件</span>
+                            <% if (vol.id_card_no) { %>
+                            <div><strong class="people-mono"><%= vol.id_card_no %></strong>　<a href="admin_edit.php?tab=cards">到证件页管理</a></div>
+                            <% } else { %>
+                            <div class="people-muted">未绑定。到<a href="admin_edit.php?tab=cards">证件页</a>给这位成员绑定证件。</div>
+                            <% } %>
+                        </div>
+                    </div>
+                </section>
+                <div class="people-form-foot">
+                    <button type="submit" class="work-button primary">保存基础信息</button>
+                </div>
+            </form>
+        </div>
+        <div id="vol-certs" class="admin-pane">
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">已录入资质<small>共 <%= certs.length %> 项</small></h2>
+                <% if (!certs.length) { %>
+                <p class="people-empty">还没有资质记录，在下面“录入资质”里添加第一项。</p>
+                <% } else { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table">
+                        <thead>
+                            <tr><th>资质</th><th>类型</th><th>签发</th><th>有效期至</th><th>状态</th><th class="people-actions">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        <% certs.forEach(function(c) { %>
+                        <tr>
+                            <td>
+                                <strong><%= c.cert_name %></strong>
+                                <% if (c.image_url) { %><a href="<%= c.cert_src %>" target="_blank" rel="noopener">照片</a><% } %>
+                            </td>
+                            <td><%= c.type === 'internal' ? '队内' : '通用' %></td>
+                            <td><%= c.issue_date || '—' %></td>
+                            <td><%= c.expiry_date || '长期有效' %></td>
+                            <td>
+                                <span class="people-state <%= certStateClass[c.cert_status] || '' %>"><%= c.statusLabel %></span><% if (c.show_on_dispatch) { %><span class="people-state is-info">调度可见</span><% } %>
+                            </td>
+                            <td class="people-actions">
+                                <div class="people-actions-in">
+                                    <% if (c.cert_status === 'pending') { %>
+                                    <form method="POST" action="/admin_edit.php">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                                        <input type="hidden" name="type" value="<%= c.type %>">
+                                        <input type="hidden" name="review_cert" value="<%= c.id %>">
+                                        <input type="hidden" name="decision" value="approve">
+                                        <button type="submit" class="work-button small primary">通过</button>
+                                    </form>
+                                    <form method="POST" action="/admin_edit.php">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                                        <input type="hidden" name="type" value="<%= c.type %>">
+                                        <input type="hidden" name="review_cert" value="<%= c.id %>">
+                                        <input type="hidden" name="decision" value="reject">
+                                        <button type="submit" class="work-button small">驳回</button>
+                                    </form>
+                                    <% } %>
+                                    <a href="?edit_cert_id=<%= c.id %>&type=<%= c.type %>&vid=<%= vol.id %>" class="work-button small">编辑</a>
+                                    <form method="POST" action="/admin_edit.php" class="js-reauth-form">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="del_cert" value="<%= c.id %>">
+                                        <input type="hidden" name="type" value="<%= c.type %>">
+                                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                                        <button type="submit" class="work-button small people-del">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </section>
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title">录入资质</h2>
+                <form method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                    <input type="hidden" name="vid" value="<%= vol.id %>">
+                    <div class="people-panel-body people-grid">
+                        <label class="people-field"><span>资质名称</span><input type="text" name="cert_name" placeholder="如：红十字救护员" required class="work-field"></label>
+                        <label class="people-field"><span>类型</span>
+                            <select name="type" id="cert_type" class="work-field">
+                                <option value="internal">队内技能资质</option>
+                                <option value="external">通用外部资质</option>
+                            </select>
+                        </label>
+                        <label class="people-field"><span>签发日期</span><input type="date" name="issue_date" required class="work-field"></label>
+                        <div class="people-field">
+                            <label class="people-field"><span>有效期至</span><input type="date" name="expiry_date" id="expiry_input" class="work-field" required></label>
+                            <label class="people-check"><input type="checkbox" name="permanent" id="permanent_cb" value="1">长期有效，不设截止日期</label>
+                        </div>
+                        <label class="people-field"><span>状态</span>
+                            <select name="cert_status" class="work-field">
+                                <option value="active">正常</option>
+                                <option value="pending">待核实</option>
+                                <option value="suspended">暂停</option>
+                                <option value="revoked">撤销</option>
+                            </select>
+                        </label>
+                        <label class="people-field"><span>证书照片 <em>选填</em></span><input type="file" name="cert_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="people-file"></label>
+                        <label class="people-check is-wide"><input type="checkbox" name="show_on_dispatch" value="1">在调度大屏的人员详情里显示这项资质</label>
+                    </div>
+                    <div class="people-panel-foot">
+                        <button type="submit" name="add_cert" value="1" class="work-button primary">录入资质</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+        <section class="work-panel people-panel people-danger">
+            <h2 class="work-panel-title">危险操作</h2>
+            <div class="people-danger-row">
+                <div>
+                    <strong>删除成员</strong>
+                    <p>同时删除其资质记录和证书照片，不能恢复。有调度、库存或表单记录的成员不能删除，请改为离队。</p>
+                </div>
+                <form method="POST" action="/admin_edit.php" class="js-reauth-form">
+                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                    <input type="hidden" name="delete_member" value="1">
+                    <input type="hidden" name="vid" value="<%= vol.id %>">
+                    <button type="submit" class="work-button danger">删除成员</button>
+                </form>
+            </div>
+        </section>
+        <script nonce="<%= cspNonce %>">
+        function applyExpiryState() {
+            var input = document.getElementById('expiry_input');
+            var cb = document.getElementById('permanent_cb');
+            if (!input || !cb) return;
+            input.required = !cb.checked;
+            input.disabled = cb.checked;
+            if (input.disabled) input.value = '';
+        }
+        var permanentEl = document.getElementById('permanent_cb');
+        if (permanentEl) permanentEl.addEventListener('change', applyExpiryState);
+        applyExpiryState();
+        function switchAdminPane(id) {
+            document.querySelectorAll('.admin-pane').forEach(function (el) { el.classList.toggle('active', el.id === id); });
+            document.querySelectorAll('.admin-tab[data-pane]').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-pane') === id); });
+        }
+        document.querySelectorAll('.admin-tab[data-pane]').forEach(function (btn) {
+            btn.addEventListener('click', function () { switchAdminPane(btn.getAttribute('data-pane')); });
+        });
+        if (location.hash === '#vol-certs') switchAdminPane('vol-certs');
+        <% if (msg && String(msg).indexOf('资质') !== -1) { %>switchAdminPane('vol-certs');<% } %>
+        </script>
+
+    <% } else if (mode === 'edit_cert' && cert) { %>
+        <div class="pn-pagebar">
+            <nav class="pn-crumbs" aria-label="面包屑">
+                <a href="dashboard.php">工作台</a><span class="pn-sep">/</span>
+                <a href="admin_edit.php?tab=people">人员与证件</a><span class="pn-sep">/</span>
+                <span aria-current="page">修改资质</span>
+            </nav>
+        </div>
+        <header class="work-page-header"><h1 class="work-title">修改资质</h1></header>
+        <section class="work-panel people-panel people-narrow">
+            <h2 class="work-panel-title"><%= cert.cert_name %></h2>
+            <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <input type="hidden" name="cert_id" value="<%= cert.id %>">
+                <input type="hidden" name="vid" value="<%= vid %>">
+                <input type="hidden" name="type" value="<%= type %>">
+                <div class="people-panel-body people-grid">
+                    <label class="people-field is-wide"><span>资质名称</span><input type="text" name="cert_name" value="<%= cert.cert_name %>" required class="work-field"></label>
+                    <label class="people-field"><span>签发日期</span><input type="date" name="issue_date" value="<%= cert.issue_date %>" required class="work-field"></label>
+                    <div class="people-field">
+                        <label class="people-field"><span>有效期至</span><input type="date" name="expiry_date" id="expiry_input" value="<%= cert.expiry_date %>" required class="work-field"></label>
+                        <label class="people-check"><input type="checkbox" name="permanent" id="permanent_cb" value="1" <%= cert.expiry_date ? '' : 'checked' %>>长期有效，不设截止日期</label>
+                    </div>
+                    <label class="people-field"><span>状态</span>
+                        <select name="cert_status" class="work-field">
+                            <% [['active', '正常'], ['pending', '待核实'], ['suspended', '暂停'], ['revoked', '撤销']].forEach(function (s) { %>
+                            <option value="<%= s[0] %>" <%= (cert.cert_status || 'active') === s[0] ? 'selected' : '' %>><%= s[1] %></option>
+                            <% }) %>
+                        </select>
+                    </label>
+                    <label class="people-check"><input type="checkbox" name="show_on_dispatch" value="1" <%= cert.show_on_dispatch ? 'checked' : '' %>>在调度大屏的人员详情里显示</label>
+                    <div class="people-field is-wide"><span>证书照片</span>
+                        <% if (cert.image_url) { %>
+                        <a class="people-cert-photo" href="<%= cert.cert_src %>" target="_blank" rel="noopener"><img src="<%= cert.cert_src %>" alt="当前证书照片"></a>
+                        <% } else { %>
+                        <div class="people-muted">还没有上传照片。</div>
+                        <% } %>
+                        <input type="file" name="cert_image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="people-file" aria-label="上传证书照片">
+                        <div class="people-note">不选文件就保留原照片。</div>
+                    </div>
+                </div>
+                <div class="people-panel-foot">
+                    <button type="submit" name="update_cert_info" value="1" class="work-button primary">保存修改</button>
+                    <a class="work-button link" href="?edit_id=<%= vid %>#vol-certs">取消</a>
+                </div>
+            </form>
+        </section>
+        <script nonce="<%= cspNonce %>">
+        (function () {
+            var cb = document.getElementById('permanent_cb');
+            var input = document.getElementById('expiry_input');
+            if (!cb || !input) return;
+            function syncPermanent() {
+                input.disabled = cb.checked;
+                if (cb.checked) input.value = '';
+            }
+            cb.addEventListener('change', syncPermanent);
+            syncPermanent();
+        })();
+        </script>
+
+    <% } else if (mode === 'account' && vol) { %>
+        <div class="pn-pagebar">
+            <nav class="pn-crumbs" aria-label="面包屑">
+                <a href="dashboard.php">工作台</a><span class="pn-sep">/</span>
+                <a href="admin_edit.php?tab=people">人员与证件</a><span class="pn-sep">/</span>
+                <span aria-current="page">登录账号</span>
+            </nav>
+        </div>
+        <header class="work-page-header">
+            <h1 class="work-title"><%= vol.name %>的登录账号</h1>
+            <div class="people-head-actions"><a class="work-button" href="?edit_id=<%= vol.id %>">成员档案</a></div>
+        </header>
+        <% if (!canManageAccounts) { %>
+        <div class="work-message is-error people-narrow">你没有“账号管理”权限，不能查看或修改这位成员的登录账号。</div>
+        <% } else { %>
+        <div class="people-narrow">
+            <% if (accountUser) { %>
+            <% var accountDisabled = !!(accountState && accountState.disabled); %>
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title">账号信息</h2>
+                <dl class="people-facts">
+                    <dt>登录状态</dt>
+                    <dd><span class="people-state <%= accountDisabled ? 'is-bad' : 'is-good' %>"><%= accountDisabled ? '已禁用' : '启用' %></span></dd>
+                    <dt>密码</dt>
+                    <dd><%= accountUser.password_pending ? '待初始化' : '已设置' %></dd>
+                    <dt>最后登录</dt>
+                    <dd><%= (accountState && accountState.lastLogin) ? accountState.lastLogin : '还没登录过' %></dd>
+                    <dt>初始化链接</dt>
+                    <dd><%= (accountState && accountState.activeTokenExpiresAt) ? ('有效至 ' + accountState.activeTokenExpiresAt) : '无' %></dd>
+                </dl>
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                    <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                    <input type="hidden" name="vid" value="<%= vol.id %>">
+                    <div class="people-panel-body people-grid">
+                        <label class="people-field"><span>登录名</span><input type="text" name="username" value="<%= accountUser.username %>" required class="work-field"></label>
+                        <label class="people-field"><span>重置密码 <em>留空则不改</em></span><input type="password" name="new_password" placeholder="大小写字母、数字和符号，至少 8 位" minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}" title="须含大写字母、小写字母、数字和符号，至少 8 位" autocomplete="new-password" class="work-field"></label>
+                    </div>
+                    <div class="people-panel-foot">
+                        <button type="submit" name="update_account" value="1" class="work-button primary js-reauth">保存</button>
+                    </div>
+                </form>
+            </section>
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title">初始化与启停</h2>
+                <div class="people-panel-body">
+                    <p class="people-lead">账号状态和成员在职状态互不影响：成员离队不会禁用账号，禁用账号也不会改动档案。</p>
+                    <div class="people-buttons">
+                        <form method="POST" class="js-reauth-form">
+                            <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                            <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                            <input type="hidden" name="vid" value="<%= vol.id %>">
+                            <button type="submit" name="issue_init_token" value="1" class="work-button">发放初始化链接</button>
+                        </form>
+                        <% if (accountDisabled) { %>
+                        <form method="POST" class="js-reauth-form">
+                            <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                            <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                            <input type="hidden" name="vid" value="<%= vol.id %>">
+                            <button type="submit" name="enable_account" value="1" class="work-button">启用账号</button>
+                        </form>
+                        <% } else { %>
+                        <form method="POST" class="js-reauth-form">
+                            <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                            <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                            <input type="hidden" name="vid" value="<%= vol.id %>">
+                            <button type="submit" name="disable_account" value="1" class="work-button">禁用账号</button>
+                        </form>
+                        <% } %>
+                    </div>
+                    <p class="people-note">发放后旧密码和已登录的会话立即失效；链接 72 小时内有效，只能用一次。</p>
+                </div>
+            </section>
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">双因素认证<span class="people-state <%= accountUser.totp_enabled ? 'is-good' : '' %>"><%= accountUser.totp_enabled ? '已开启' : '未开启' %></span></h2>
+                <div class="people-panel-body">
+                    <% if (accountUser.totp_enabled) { %>
+                    <p class="people-lead">成员登录时需要输入身份验证器里的动态码。</p>
+                    <form method="POST" class="js-reauth-form">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                        <button type="submit" name="disable_2fa" value="1" class="work-button people-del">关闭 2FA</button>
+                    </form>
+                    <% } else if (typeof showSetup !== 'undefined' && showSetup && totpQr) { %>
+                    <p class="people-lead">用身份验证器扫码，再输入 App 里显示的动态码。</p>
+                    <img class="people-totp" src="<%= totpQr %>" alt="2FA 二维码" width="220" height="220">
+                    <p class="people-secret"><%= totpSecret %></p>
+                    <form method="POST" class="people-inline">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                        <label class="people-field is-narrow"><span>动态码</span><input type="text" name="totp_setup" class="work-field" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="6 位数字" required></label>
+                        <button type="submit" name="confirm_2fa" value="1" class="work-button primary">确认开启</button>
+                    </form>
+                    <form method="POST" class="people-cancel">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                        <button type="submit" name="cancel_2fa_setup" value="1" class="work-button link">取消设置</button>
+                    </form>
+                    <% } else { %>
+                    <p class="people-lead">开启后，成员登录时还要输入身份验证器里的动态码。</p>
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                        <button type="submit" name="start_2fa" value="1" class="work-button">开启 2FA</button>
+                    </form>
+                    <% } %>
+                </div>
+            </section>
+            <section class="work-panel people-panel people-danger">
+                <h2 class="work-panel-title">危险操作</h2>
+                <div class="people-danger-row">
+                    <div>
+                        <strong>删除账号</strong>
+                        <p>账号停用，不能再登录；成员档案保留。</p>
+                    </div>
+                    <form method="POST" class="js-reauth-form">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <input type="hidden" name="uid" value="<%= accountUser.id %>">
+                        <input type="hidden" name="vid" value="<%= vol.id %>">
+                        <button type="submit" name="delete_account" value="1" class="work-button danger">删除账号</button>
+                    </form>
+                </div>
+            </section>
+            <% } else { %>
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title">开通账号</h2>
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                    <input type="hidden" name="vid" value="<%= vol.id %>">
+                    <div class="people-panel-body">
+                        <p class="people-lead">这位成员还没有登录账号。新建成员时会自动开通，这里用来给早期档案补开。</p>
+                        <label class="people-field"><span>登录名 <em>留空按编号生成</em></span><input type="text" name="username" class="work-field" placeholder="如 0108" pattern="[A-Za-z0-9_.\-]{3,50}" title="字母、数字、下划线、点或短横线，3～50 位"></label>
+                        <p class="people-note">开通后是待初始化状态，系统会生成一次性链接，由成员自己设置密码。</p>
+                    </div>
+                    <div class="people-panel-foot">
+                        <button type="submit" name="create_account" value="1" class="work-button primary js-reauth">开通账号</button>
+                    </div>
+                </form>
+            </section>
+            <% } %>
+        </div>
+        <% } %>
+
+    <% } else { %>
+        <% var tab = (typeof listTab !== 'undefined' && listTab === 'cards') ? 'cards'
+            : ((typeof listTab !== 'undefined' && listTab === 'people') ? 'people'
+            : ((typeof listTab !== 'undefined' && listTab === 'units') ? 'units' : 'certs')); %>
+        <header class="work-page-header"><h1 class="work-title">人员与证件</h1></header>
+        <nav class="admin-tabs" role="tablist">
+            <a href="?tab=people" class="admin-tab <%= tab === 'people' ? 'active' : '' %>" data-pane="pane-people">成员档案<small><%= members.length %> 人</small></a>
+            <a href="?tab=certs" class="admin-tab <%= tab === 'certs' ? 'active' : '' %>" data-pane="pane-cert-overview">资质检查</a>
+            <% if (typeof canManageUnits === 'undefined' || canManageUnits) { %>
+            <a href="?tab=units" class="admin-tab <%= tab === 'units' ? 'active' : '' %>" data-pane="pane-units">组织与单位</a>
+            <% } %>
+            <a href="?tab=cards" class="admin-tab <%= tab === 'cards' ? 'active' : '' %>" data-pane="pane-cards">证件<small><%= (idCards || []).length %> 张</small></a>
+        </nav>
+
+        <% if (tab === 'certs' && certOverview) {
+            var overviewBuckets = [
+                { key: 'expired', title: '已到期', rows: certOverview.buckets.expired, empty: '没有已到期的资质。' },
+                { key: 'expiring', title: certOverview.warnDays + ' 天内到期', rows: certOverview.buckets.expiring, empty: '最近 ' + certOverview.warnDays + ' 天内没有要到期的资质。' },
+                { key: 'inactive', title: '暂停或撤销', rows: certOverview.buckets.inactive, empty: '没有被暂停或撤销的资质。' },
+                { key: 'pending', title: '待核实', rows: certOverview.buckets.pending, empty: '没有等待核实的资质。' }
+            ];
+            var statTone = { expired: 'is-danger', expiring: 'is-warn', inactive: '', pending: 'is-info' };
+            var statHint = { expired: '需要尽快续期', expiring: '提前安排复训', inactive: '已停用的资质', pending: '等待审核' };
+        %>
+        <div id="pane-cert-overview" class="admin-pane active">
+            <div class="stat-grid">
+                <% overviewBuckets.forEach(function (b) { %>
+                <a class="stat-card <%= statTone[b.key] %><%= b.rows.length ? ' has-value' : '' %>" href="#bucket-<%= b.key %>">
+                    <span class="stat-label"><%= b.title %></span>
+                    <span class="stat-value"><%= b.rows.length %></span>
+                    <span class="stat-hint"><%= statHint[b.key] %></span>
+                </a>
+                <% }) %>
+            </div>
+            <% overviewBuckets.forEach(function (b) { %>
+            <details id="bucket-<%= b.key %>" class="people-bucket"<% if (b.rows.length) { %> open<% } %>>
+                <summary><%= b.title %><small><%= b.rows.length %> 项</small></summary>
+                <% if (!b.rows.length) { %>
+                <p class="people-empty"><%= b.empty %></p>
+                <% } else { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table">
+                        <thead>
+                            <tr>
+                                <th>成员</th><th>编号</th><th>资质</th><th>类型</th>
+                                <th>签发</th><th>有效期至</th><th>剩余</th><th>状态</th><th class="people-actions">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <% b.rows.forEach(function (c) { %>
+                        <tr>
+                            <td><%= c.memberName %></td>
+                            <td class="people-mono"><%= c.badgeNumber || '—' %></td>
+                            <td><%= c.certName %></td>
+                            <td><%= c.type === 'internal' ? '队内' : '通用' %></td>
+                            <td><%= c.issueDate || '—' %></td>
+                            <td><%= c.expiryDate || '长期有效' %></td>
+                            <td><%= c.daysLeft == null ? '—' : (c.daysLeft < 0 ? '已过期 ' + Math.abs(c.daysLeft) + ' 天' : c.daysLeft + ' 天') %></td>
+                            <td><span class="people-state <%= certStateClass[c.status] || '' %>"><%= c.statusLabel %></span></td>
+                            <td class="people-actions">
+                                <% if (c.memberId) { %>
+                                <div class="people-actions-in">
+                                    <% if (c.status === 'pending') { %>
+                                    <form method="POST" action="/admin_edit.php">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="vid" value="<%= c.memberId %>">
+                                        <input type="hidden" name="type" value="<%= c.type %>">
+                                        <input type="hidden" name="review_cert" value="<%= c.id %>">
+                                        <input type="hidden" name="review_back" value="certs">
+                                        <input type="hidden" name="decision" value="approve">
+                                        <button type="submit" class="work-button small primary">通过</button>
+                                    </form>
+                                    <form method="POST" action="/admin_edit.php">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="vid" value="<%= c.memberId %>">
+                                        <input type="hidden" name="type" value="<%= c.type %>">
+                                        <input type="hidden" name="review_cert" value="<%= c.id %>">
+                                        <input type="hidden" name="review_back" value="certs">
+                                        <input type="hidden" name="decision" value="reject">
+                                        <button type="submit" class="work-button small">驳回</button>
+                                    </form>
+                                    <% } %>
+                                    <a class="work-button small" href="?edit_id=<%= c.memberId %>#vol-certs">查看</a>
+                                </div>
+                                <% } else { %><span class="people-muted">—</span><% } %>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </details>
+            <% }) %>
+            <p class="people-note">到期预警范围是 <%= certOverview.warnDays %> 天，可以在系统设置里调整。</p>
+        </div>
+        <% } %>
+
+        <div id="pane-people" class="admin-pane <%= tab === 'people' ? 'active' : '' %>">
+            <% const memberBranchList = (typeof branches !== 'undefined' && branches) ? branches : []; %>
+            <% const memberSiteList = (typeof sites !== 'undefined' && sites) ? sites : []; %>
+            <% const memberUnitList = (units && units.rows) ? units.rows : []; %>
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">成员<small>共 <%= members.length %> 人</small></h2>
+                <div class="people-toolbar">
+                    <label class="people-tool"><span>分局</span>
+                        <select id="member-filter-branch" class="work-field" aria-label="按分局筛选">
+                            <option value="">全部分局</option>
+                            <option value="__none__">未分配</option>
+                            <% memberBranchList.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
+                        </select>
+                    </label>
+                    <label class="people-tool"><span>站点</span>
+                        <select id="member-filter-site" class="work-field" aria-label="按站点筛选">
+                            <option value="">全部站点</option>
+                            <% memberSiteList.forEach(function(s) { %><option value="<%= s.id %>" data-branch="<%= s.branchId %>"><%= s.name %></option><% }) %>
+                        </select>
+                    </label>
+                    <label class="people-tool"><span>单位</span>
+                        <select id="member-filter-unit" class="work-field" aria-label="按单位筛选">
+                            <option value="">全部单位</option>
+                            <% memberUnitList.forEach(function(u) { %><option value="<%= u.id %>" data-branch="<%= u.branchId || '' %>" data-site="<%= u.siteId || '' %>"><%= u.name %></option><% }) %>
+                        </select>
+                    </label>
+                    <label class="people-tool people-tool-search"><span>搜索</span>
+                        <input id="member-search" type="search" class="work-field" placeholder="姓名、编号、单位或证件号" autocomplete="off">
+                    </label>
+                    <span id="member-filter-count" class="people-filter-count"></span>
+                    <button type="button" id="btn-new-member" class="work-button primary">新建成员</button>
+                </div>
+                <% if (!members.length) { %>
+                <p class="people-empty">还没有成员，点右上角“新建成员”新建第一位。</p>
+                <% } else { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table">
+                        <thead>
+                            <tr><th>ID</th><th>姓名</th><th>编号</th><th>证件</th><th>单位</th><th>状态</th><th class="people-actions">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        <%
+                        const memberUnitById = {};
+                        memberUnitList.forEach(function(u) { memberUnitById[Number(u.id)] = u; });
+                        const memberSiteById = {};
+                        memberSiteList.forEach(function(s) { memberSiteById[Number(s.id)] = s; });
+                        %>
+                        <% members.forEach(function(row) {
+                            const unitRow = row.agency_id ? memberUnitById[Number(row.agency_id)] : null;
+                            const siteRow = row.site_id
+                                ? memberSiteById[Number(row.site_id)]
+                                : (unitRow && unitRow.siteId ? memberSiteById[Number(unitRow.siteId)] : null);
+                            const memberBranchId = row.branch_id ? Number(row.branch_id) : (siteRow ? Number(siteRow.branchId) : 0);
+                            const memberSiteId = row.site_id ? Number(row.site_id) : (unitRow && unitRow.siteId ? Number(unitRow.siteId) : 0);
+                            const memberUnitId = row.agency_id ? Number(row.agency_id) : 0;
+                            const memberHay = [row.name, row.badge_number, row.agency, row.id_card_no].filter(Boolean).join(' ').toLowerCase();
+                        %>
+                        <tr data-member-row data-branch="<%= memberBranchId %>" data-site="<%= memberSiteId %>" data-unit="<%= memberUnitId %>" data-search="<%= memberHay %>">
+                            <td class="people-muted"><%= row.id %></td>
+                            <td><a href="?edit_id=<%= row.id %>"><%= row.name %></a></td>
+                            <td class="people-mono"><%= row.badge_number %></td>
+                            <td class="people-mono"><%= row.id_card_no ? row.id_card_no : '—' %></td>
+                            <td><%= row.agency ? row.agency : '—' %></td>
+                            <td><span class="people-state <%= row.status === 'active' ? 'is-good' : '' %>"><%= row.status === 'active' ? '在职' : '离队' %></span></td>
+                            <td class="people-actions">
+                                <div class="people-actions-in">
+                                    <a href="?edit_id=<%= row.id %>" class="work-button small">档案</a>
+                                    <% if (canManageAccounts) { %>
+                                    <a href="?account_id=<%= row.id %>" class="work-button small">账号</a>
+                                    <% } %>
+                                </div>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <p id="member-filter-empty" class="people-empty" hidden>没有匹配的成员，换个条件或关键词试试。</p>
+                <% } %>
+            </section>
+        </div>
+
+        <div id="pane-units" class="admin-pane <%= tab === 'units' ? 'active' : '' %>">
+        <% const branchList = (typeof branches !== 'undefined' && branches) ? branches : []; %>
+        <% const siteList = (typeof sites !== 'undefined' && sites) ? sites : []; %>
+        <% const unitList = (units && units.rows) ? units.rows : []; %>
+            <p class="people-lead">层级是 <strong>分局 → 站点 → 单位 → 成员</strong>。站点是分局下的片区或驻地，单位和成员都可以挂在站点下，分局也可以暂时不建站点。成员归属在成员档案的“组织与证件”里选，调度台按这个层级查看成员。</p>
+
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">分局<small>共 <%= branchList.length %> 个</small></h2>
+                <div class="people-panel-body">
+                    <form method="POST" class="people-inline">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <label class="people-field"><span>分局名称</span><input type="text" name="branch_name" placeholder="如：第一分局" required maxlength="64" class="work-field"></label>
+                        <button type="submit" name="branch_add" value="1" class="work-button primary">添加分局</button>
+                    </form>
+                </div>
+                <% if (branchList.length) { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table">
+                        <thead>
+                            <tr><th>名称</th><th>站点</th><th>单位</th><th>状态</th><th class="people-actions">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        <% branchList.forEach(function(b) { %>
+                        <tr>
+                            <td>
+                                <form method="POST" class="people-row-form">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="branch_id" value="<%= b.id %>">
+                                    <input type="text" name="branch_name" value="<%= b.name %>" maxlength="64" class="work-field" aria-label="分局名称">
+                                    <button type="submit" name="branch_rename" value="1" class="work-button small">保存</button>
+                                </form>
+                            </td>
+                            <td><%= b.siteCount %> 个</td>
+                            <td><%= b.unitCount %> 个</td>
+                            <td><span class="people-state <%= b.enabled ? 'is-good' : '' %>"><%= b.enabled ? '启用' : '停用' %></span></td>
+                            <td class="people-actions">
+                                <form method="POST" data-feed-confirm="删除该分局前，请先把其下站点和单位划到其他分局，确定删除？" data-feed-confirm-title="删除分局" data-feed-confirm-ok="删除">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="branch_id" value="<%= b.id %>">
+                                    <button type="submit" name="branch_delete" value="1" class="work-button small people-del">删除</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </section>
+
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">站点<small>共 <%= siteList.length %> 个</small></h2>
+                <div class="people-panel-body">
+                    <form method="POST" class="people-inline">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <label class="people-field"><span>站点名称</span><input type="text" name="site_name" placeholder="如：东区驻地" required maxlength="64" class="work-field"></label>
+                        <label class="people-field is-narrow"><span>所属分局</span>
+                            <select name="site_branch_id" class="work-field" required>
+                                <% branchList.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
+                            </select>
+                        </label>
+                        <button type="submit" name="site_add" value="1" class="work-button primary">添加站点</button>
+                    </form>
+                    <% if (!branchList.length) { %>
+                    <p class="people-note is-warn">还没有分局，先在上面添加分局。</p>
+                    <% } else { %>
+                    <p class="people-note">站点是单位和成员的中间层，没有下属单位的分局可以不建站点。</p>
+                    <% } %>
+                </div>
+                <% if (siteList.length) { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table">
+                        <thead>
+                            <tr><th>名称</th><th>所属分局</th><th>单位</th><th>状态</th><th class="people-actions">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        <% siteList.forEach(function(s) { %>
+                        <tr>
+                            <td>
+                                <form method="POST" class="people-row-form">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="site_id" value="<%= s.id %>">
+                                    <input type="text" name="site_name" value="<%= s.name %>" maxlength="64" class="work-field" aria-label="站点名称">
+                                    <button type="submit" name="site_rename" value="1" class="work-button small">保存</button>
+                                </form>
+                            </td>
+                            <td>
+                                <form method="POST" class="people-row-form">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="site_id" value="<%= s.id %>">
+                                    <select name="site_branch_id" class="work-field" aria-label="所属分局">
+                                        <% branchList.forEach(function(b) { %><option value="<%= b.id %>" <%= s.branchId === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %>
+                                    </select>
+                                    <button type="submit" name="site_set_branch" value="1" class="work-button small">保存</button>
+                                </form>
+                            </td>
+                            <td><%= s.unitCount %> 个</td>
+                            <td><span class="people-state <%= s.enabled ? 'is-good' : '' %>"><%= s.enabled ? '启用' : '停用' %></span></td>
+                            <td class="people-actions">
+                                <div class="people-actions-in">
+                                    <form method="POST">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="site_id" value="<%= s.id %>">
+                                        <button type="submit" name="site_toggle" value="1" class="work-button small"><%= s.enabled ? '停用' : '启用' %></button>
+                                    </form>
+                                    <form method="POST" data-feed-confirm="删除后不可恢复；若该站点下还有单位或直属成员，需先调整其归属。确定删除？" data-feed-confirm-title="删除站点" data-feed-confirm-ok="删除">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="site_id" value="<%= s.id %>">
+                                        <button type="submit" name="site_delete" value="1" class="work-button small people-del">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </section>
+
+            <section class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">单位<small>共 <%= unitList.length %> 个</small></h2>
+                <div class="people-panel-body">
+                    <form method="POST" class="people-inline">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <label class="people-field"><span>单位名称</span><input type="text" name="unit_name" placeholder="如：一队、医疗组" required maxlength="64" class="work-field"></label>
+                        <label class="people-field is-narrow"><span>所属站点</span>
+                            <select name="unit_site_id" class="work-field" required>
+                                <% siteList.forEach(function(s) { %><option value="<%= s.id %>"><%= s.branchName %> / <%= s.name %></option><% }) %>
+                            </select>
+                        </label>
+                        <button type="submit" name="unit_add" value="1" class="work-button primary">添加单位</button>
+                    </form>
+                    <% if (!siteList.length) { %>
+                    <p class="people-note is-warn">单位必须挂在站点下，先在上面添加站点。</p>
+                    <% } %>
+                </div>
+                <% if (!unitList.length) { %>
+                <p class="people-empty">还没有单位，填好上面的名称后点“添加单位”。</p>
+                <% } else { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table">
+                        <thead>
+                            <tr><th>名称</th><th>所属站点</th><th>成员</th><th>状态</th><th>排序</th><th class="people-actions">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        <% unitList.forEach(function(u) { %>
+                        <tr>
+                            <td>
+                                <form method="POST" class="people-row-form">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="unit_id" value="<%= u.id %>">
+                                    <input type="text" name="unit_name" value="<%= u.name %>" maxlength="64" class="work-field" aria-label="单位名称">
+                                    <button type="submit" name="unit_rename" value="1" class="work-button small">保存</button>
+                                </form>
+                            </td>
+                            <td>
+                                <form method="POST" class="people-row-form">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="unit_id" value="<%= u.id %>">
+                                    <select name="unit_site_id" class="work-field" aria-label="所属站点">
+                                        <% siteList.forEach(function(s) { %><option value="<%= s.id %>" <%= u.siteId === s.id ? 'selected' : '' %>><%= s.branchName %> / <%= s.name %></option><% }) %>
+                                    </select>
+                                    <button type="submit" name="unit_set_site" value="1" class="work-button small">保存</button>
+                                </form>
+                            </td>
+                            <td><a href="?tab=people"><%= u.memberCount %> 人</a></td>
+                            <td><span class="people-state <%= u.enabled ? 'is-good' : '' %>"><%= u.enabled ? '启用' : '停用' %></span></td>
+                            <td><%= u.sortOrder %></td>
+                            <td class="people-actions">
+                                <div class="people-actions-in">
+                                    <form method="POST">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="unit_id" value="<%= u.id %>">
+                                        <button type="submit" name="unit_toggle" value="1" class="work-button small"><%= u.enabled ? '停用' : '启用' %></button>
+                                    </form>
+                                    <form method="POST" data-feed-confirm="删除后不可恢复；若该单位下还有成员，需先调整其归属。确定删除？" data-feed-confirm-title="删除单位" data-feed-confirm-ok="删除">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="unit_id" value="<%= u.id %>">
+                                        <button type="submit" name="unit_delete" value="1" class="work-button small people-del">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="people-panel-foot">
+                    <p class="people-note">没有归属任何组织的成员：<strong><%= units.unassigned || 0 %></strong> 人。到成员档案的“组织与证件”里调整。</p>
+                </div>
+                <% } %>
+            </section>
+        </div>
+
+        <div id="pane-cards" class="admin-pane <%= tab === 'cards' ? 'active' : '' %>">
+        <% const cardList = idCards || []; %>
+            <section id="id-cards" class="work-panel people-panel">
+                <h2 class="work-panel-title people-panel-title">证件<small>共 <%= cardList.length %> 张</small></h2>
+                <div class="people-panel-body">
+                    <form method="POST" class="people-inline">
+                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                        <label class="people-field is-narrow"><span>证件号</span><input type="text" name="new_card_no" required maxlength="64" class="work-field"></label>
+                        <label class="people-field"><span>备注 <em>选填</em></span><input type="text" name="new_card_note" maxlength="255" class="work-field"></label>
+                        <label class="people-field"><span>绑定成员</span>
+                            <select name="new_card_vid" class="work-field">
+                                <option value="">先不绑定</option>
+                                <% members.forEach(function(v) { %>
+                                <option value="<%= v.id %>"><%= v.name %>（<%= v.badge_number || ('ID ' + v.id) %>）</option>
+                                <% }) %>
+                            </select>
+                        </label>
+                        <button type="submit" name="add_id_card" value="1" class="work-button primary">添加证件</button>
+                    </form>
+                    <% if (typeof cardScanBase !== 'undefined' && cardScanBase) { %>
+                    <p class="people-note">扫码跳转到 <code><%= cardScanBase %></code>，在“系统设置 → 系统信息 → 证件二维码根地址”里修改。</p>
+                    <% } else { %>
+                    <p class="people-note is-warn">还没填证件二维码根地址，扫码后打不开页面。到“系统设置 → 系统信息”里填写。</p>
+                    <% } %>
+                </div>
+                <% if (!cardList.length) { %>
+                <p class="people-empty">还没有证件，填好证件号后点“添加证件”。</p>
+                <% } else { %>
+                <div class="work-table-wrap">
+                    <table class="work-table people-table people-cards">
+                        <thead>
+                            <tr><th>证件号</th><th>备注与绑定</th><th>状态</th><th class="people-actions">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        <% cardList.forEach(function(c) { %>
+                        <tr>
+                            <td>
+                                <strong class="people-mono"><%= c.card_no %></strong>
+                                <% if (c.member_name) { %><div class="people-note"><%= c.member_name %></div><% } %>
+                            </td>
+                            <td>
+                                <form method="POST" class="id-card-row-form people-row-form">
+                                    <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                    <input type="hidden" name="card_id" value="<%= c.id %>">
+                                    <input type="text" name="card_note" value="<%= c.note || '' %>" placeholder="备注" maxlength="255" class="work-field" aria-label="备注">
+                                    <select name="card_vid" class="work-field" aria-label="绑定成员">
+                                        <option value="" <%= !c.member_id ? 'selected' : '' %>>未绑定</option>
+                                        <% members.forEach(function(v) { %>
+                                        <option value="<%= v.id %>" <%= Number(c.member_id) === Number(v.id) ? 'selected' : '' %>><%= v.name %>（<%= v.badge_number || ('ID ' + v.id) %>）</option>
+                                        <% }) %>
+                                    </select>
+                                    <button type="submit" name="save_id_card" value="1" class="work-button small">保存</button>
+                                </form>
+                            </td>
+                            <td>
+                                <% if (c.status === 'lost') { %>
+                                <span class="id-badge id-badge-lost">挂失</span>
+                                <% } else if (c.status === 'bound') { %>
+                                <span class="id-badge id-badge-bound">已绑定</span>
+                                <% } else { %>
+                                <span class="id-badge id-badge-unbound">未绑定</span>
+                                <% } %>
+                            </td>
+                            <td class="people-actions">
+                                <div class="people-actions-in">
+                                    <button type="button" class="work-button small js-qr"
+                                        data-no="<%= c.card_no %>"
+                                        data-bind="<%= c.member_name || '未绑定' %>"
+                                        data-url="<%= c.scanUrl || '' %>"
+                                        data-img="<%= c.qrDataUri || '' %>">二维码</button>
+                                    <% if (c.status === 'lost') { %>
+                                    <form method="POST">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="card_id" value="<%= c.id %>">
+                                        <button type="submit" name="restore_id_card" value="1" class="work-button small">解挂</button>
+                                    </form>
+                                    <% } else { %>
+                                    <form method="POST" class="js-confirm-lose">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="card_id" value="<%= c.id %>">
+                                        <button type="submit" name="lose_id_card" value="1" class="work-button small">挂失</button>
+                                    </form>
+                                    <% } %>
+                                    <form method="POST" class="js-reauth-form">
+                                        <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                                        <input type="hidden" name="card_id" value="<%= c.id %>">
+                                        <button type="submit" name="delete_id_card" value="1" class="work-button small people-del">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </section>
+        </div>
+        <div id="qrModal" class="qr-modal work-modal">
+            <div class="qr-box work-modal-box" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+                <h3 id="qrTitle" class="work-modal-title">证件二维码</h3>
+                <div class="work-modal-body">
+                    <p id="qrMeta" class="qr-meta"></p>
+                    <img id="qrImg" alt="证件二维码" width="240" height="240">
+                    <p id="qrUrl" class="qr-url"></p>
+                </div>
+                <div class="qr-actions work-modal-foot">
+                    <button type="button" class="work-button" id="btn-qr-close">关闭</button>
+                    <button type="button" class="work-button primary" id="btn-qr-print">打印</button>
+                </div>
+            </div>
+        </div>
+        <script nonce="<%= cspNonce %>">
+        function closeQrModal() {
+            var m = document.getElementById('qrModal');
+            if (m) m.classList.remove('show');
+        }
+        (function () {
+            var qrModal = document.getElementById('qrModal');
+            if (qrModal) {
+                qrModal.addEventListener('click', function (e) {
+                    if (e.target === qrModal) closeQrModal();
+                });
+            }
+            var btnPrint = document.getElementById('btn-qr-print');
+            if (btnPrint) btnPrint.addEventListener('click', function () { window.print(); });
+            var btnClose = document.getElementById('btn-qr-close');
+            if (btnClose) btnClose.addEventListener('click', closeQrModal);
+            document.querySelectorAll('.js-confirm-lose').forEach(function (form) {
+                form.setAttribute('data-feed-confirm', '挂失后扫码只显示证件号与挂失提示，绑定关系仍保留。确定挂失？');
+                form.setAttribute('data-feed-confirm-title', '证件挂失');
+                form.setAttribute('data-feed-confirm-ok', '挂失');
+            });
+        })();
+        function switchAdminPane(id) {
+            document.querySelectorAll('.admin-pane').forEach(function (el) { el.classList.toggle('active', el.id === id); });
+            document.querySelectorAll('.admin-tab[data-pane]').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-pane') === id); });
+            var tab = { 'pane-cards': 'cards', 'pane-units': 'units' }[id] || 'people';
+            try {
+                var u = new URL(location.href);
+                u.searchParams.set('tab', tab);
+                if (history.replaceState) history.replaceState(null, '', u.pathname + u.search);
+            } catch (e) {}
+        }
+        document.querySelectorAll('.admin-tab[data-pane]').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (el.getAttribute('data-pane') === 'pane-cert-overview') {
+                    location.href = '?tab=certs';
+                    return;
+                }
+                switchAdminPane(el.getAttribute('data-pane'));
+            });
+        });
+        if (location.hash === '#id-cards') switchAdminPane('pane-cards');
+        document.querySelectorAll('.js-qr').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var url = btn.getAttribute('data-url') || '';
+                var no = btn.getAttribute('data-no') || '';
+                var bind = btn.getAttribute('data-bind') || '';
+                document.getElementById('qrMeta').textContent = '证件号 ' + no + ' 当前绑定：' + bind;
+                document.getElementById('qrUrl').textContent = url;
+                var img = document.getElementById('qrImg');
+                var dataImg = btn.getAttribute('data-img') || '';
+                img.alt = '证件 ' + no;
+                img.onerror = function () {
+                    document.getElementById('qrUrl').textContent = '二维码生成失败。请复制：' + url;
+                };
+                if (dataImg) {
+                    img.src = dataImg;
+                } else {
+                    img.src = '/id_card_qr.php?no=' + encodeURIComponent(no);
+                }
+                document.getElementById('qrModal').classList.add('show');
+            });
+        });
+        </script>
+    <% } %>
+    <div id="newMemberModal" class="qr-modal work-modal">
+        <div class="work-modal-box" role="dialog" aria-modal="true" aria-labelledby="newMemberTitle">
+            <h3 id="newMemberTitle" class="work-modal-title">新建成员</h3>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <div class="work-modal-body work-form">
+                    <label for="new-member-name">姓名</label>
+                    <input type="text" id="new-member-name" name="new_name" required class="work-field">
+                    <label for="new-member-badge">编号</label>
+                    <input type="text" id="new-member-badge" name="new_badge" placeholder="如 0108" required class="work-field">
+                    <label for="new-member-join">入队日期</label>
+                    <input type="date" id="new-member-join" name="new_join_date" required class="work-field">
+                </div>
+                <div class="work-modal-foot">
+                    <button type="button" id="btn-close-new-member" class="work-button">取消</button>
+                    <button type="submit" name="add_member" value="1" class="work-button primary">新建成员</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script nonce="<%= cspNonce %>">
+    (function () {
+        var modal = document.getElementById('newMemberModal');
+        var openBtn = document.getElementById('btn-new-member');
+        var closeBtn = document.getElementById('btn-close-new-member');
+        function openModal() {
+            if (!modal) return;
+            modal.classList.add('show');
+            var nameEl = document.getElementById('new-member-name');
+            if (nameEl) nameEl.focus();
+        }
+        function closeModal() {
+            if (modal) modal.classList.remove('show');
+        }
+        if (openBtn) openBtn.addEventListener('click', openModal);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        if (modal) {
+            modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modal && modal.classList.contains('show')) closeModal();
+        });
+
+        var branchSel = document.getElementById('member-filter-branch');
+        var siteSel = document.getElementById('member-filter-site');
+        var unitSel = document.getElementById('member-filter-unit');
+        var searchEl = document.getElementById('member-search');
+        var rows = Array.prototype.slice.call(document.querySelectorAll('[data-member-row]'));
+        var emptyEl = document.getElementById('member-filter-empty');
+        var countEl = document.getElementById('member-filter-count');
+        if (!branchSel || !siteSel || !unitSel || !searchEl || !rows.length) return;
+
+        var siteMeta = {};
+        Array.prototype.forEach.call(siteSel.options, function (o) {
+            if (!o.value) return;
+            siteMeta[o.value] = { branch: o.getAttribute('data-branch') || '' };
+        });
+        var unitMeta = {};
+        Array.prototype.forEach.call(unitSel.options, function (o) {
+            if (!o.value) return;
+            unitMeta[o.value] = {
+                branch: o.getAttribute('data-branch') || '',
+                site: o.getAttribute('data-site') || ''
+            };
+        });
+
+        function syncOptions(sel, allowed) {
+            Array.prototype.forEach.call(sel.options, function (o) {
+                if (!o.value) return;
+                var ok = !allowed || !!allowed[o.value];
+                o.hidden = !ok;
+                if (!ok && sel.value === o.value) sel.value = '';
+            });
+        }
+
+        function apply() {
+            var branch = branchSel.value;
+            var siteAllowed = null;
+            if (branch && branch !== '__none__') {
+                siteAllowed = {};
+                Object.keys(siteMeta).forEach(function (id) {
+                    if (siteMeta[id].branch === branch) siteAllowed[id] = true;
+                });
+            }
+            syncOptions(siteSel, siteAllowed);
+            if (branch === '__none__') siteSel.value = '';
+
+            var site = siteSel.value;
+            var unitAllowed = null;
+            if ((branch && branch !== '__none__') || site) {
+                unitAllowed = {};
+                Object.keys(unitMeta).forEach(function (id) {
+                    var meta = unitMeta[id];
+                    if (branch && branch !== '__none__' && meta.branch !== branch) return;
+                    if (site && meta.site !== site) return;
+                    unitAllowed[id] = true;
+                });
+            }
+            syncOptions(unitSel, unitAllowed);
+            if (branch === '__none__') unitSel.value = '';
+
+            var unit = unitSel.value;
+            var q = String(searchEl.value || '').trim().toLowerCase();
+            var shown = 0;
+            rows.forEach(function (tr) {
+                var b = tr.getAttribute('data-branch') || '';
+                var s = tr.getAttribute('data-site') || '';
+                var u = tr.getAttribute('data-unit') || '';
+                var ok = true;
+                if (branch === '__none__') ok = !b;
+                else if (branch) ok = b === branch;
+                if (ok && site) ok = s === site;
+                if (ok && unit) ok = u === unit;
+                if (ok && q) ok = (tr.getAttribute('data-search') || '').indexOf(q) !== -1;
+                tr.hidden = !ok;
+                if (ok) shown++;
+            });
+            if (emptyEl) emptyEl.hidden = shown !== 0;
+            if (countEl) countEl.textContent = '显示 ' + shown + ' / ' + rows.length + ' 人';
+        }
+
+        branchSel.addEventListener('change', apply);
+        siteSel.addEventListener('change', apply);
+        unitSel.addEventListener('change', apply);
+        searchEl.addEventListener('input', apply);
+        apply();
+    })();
+    </script>
+    <div id="reauthModal" class="qr-modal work-modal">
+        <div class="work-modal-box" role="dialog" aria-modal="true" aria-labelledby="reauthTitle">
+            <h3 id="reauthTitle" class="work-modal-title">验证身份</h3>
+            <div class="work-modal-body work-form">
+                <p id="reauthHint" class="work-hint"></p>
+                <label for="reauthPass">当前账号密码</label>
+                <input type="password" id="reauthPass" class="work-field" autocomplete="current-password">
+                <div id="reauthTotpWrap" style="display:none">
+                    <label for="reauthTotp">动态验证码</label>
+                    <input type="text" id="reauthTotp" class="work-field" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+                </div>
+                <p id="reauthErr" class="reauth-error" style="display:none"></p>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" class="work-button" id="reauthCancel">取消</button>
+                <button type="button" class="work-button primary" id="reauthOk">确认</button>
+            </div>
+        </div>
+    </div>
+    <script nonce="<%= cspNonce %>">
+    (function () {
+        var has2fa = <%= (typeof actorHas2fa !== 'undefined' && actorHas2fa) ? 'true' : 'false' %>;
+        var pendingForm = null;
+        var pendingSubmitter = null;
+        var modal = document.getElementById('reauthModal');
+        var passEl = document.getElementById('reauthPass');
+        var totpEl = document.getElementById('reauthTotp');
+        var totpWrap = document.getElementById('reauthTotpWrap');
+        var hint = document.getElementById('reauthHint');
+        var errEl = document.getElementById('reauthErr');
+        function openReauth(form) {
+            pendingForm = form;
+            errEl.style.display = 'none';
+            passEl.value = '';
+            totpEl.value = '';
+            totpWrap.style.display = has2fa ? 'block' : 'none';
+            hint.textContent = has2fa ? '这个操作需要再确认一次：输入你的登录密码和动态验证码。' : '这个操作需要再确认一次：输入你的登录密码。';
+            modal.classList.add('show');
+            passEl.focus();
+        }
+        function closeReauth() {
+            modal.classList.remove('show');
+            pendingForm = null;
+        }
+        function attach(form) {
+            form.addEventListener('submit', function (e) {
+                if (form.getAttribute('data-reauth-ok') === '1') return;
+                pendingSubmitter = e.submitter || null;
+                e.preventDefault();
+                openReauth(form);
+            });
+        }
+        document.querySelectorAll('form.js-reauth-form').forEach(attach);
+        document.querySelectorAll('button.js-reauth').forEach(function (btn) {
+            var form = btn.closest('form');
+            if (form && !form.classList.contains('js-reauth-form')) {
+                form.classList.add('js-reauth-form');
+                attach(form);
+            }
+        });
+        document.getElementById('reauthCancel').addEventListener('click', closeReauth);
+        modal.addEventListener('click', function (e) { if (e.target === modal) closeReauth(); });
+        modal.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeReauth();
+            if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+                e.preventDefault();
+                document.getElementById('reauthOk').click();
+            }
+        });
+        document.getElementById('reauthOk').addEventListener('click', function () {
+            if (!pendingForm) return;
+            if (!passEl.value) {
+                errEl.textContent = '请输入密码';
+                errEl.style.display = 'block';
+                return;
+            }
+            if (has2fa && !totpEl.value) {
+                errEl.textContent = '请输入动态验证码';
+                errEl.style.display = 'block';
+                return;
+            }
+            function setHidden(name, value) {
+                var el = pendingForm.querySelector('input[name="' + name + '"]');
+                if (!el) {
+                    el = document.createElement('input');
+                    el.type = 'hidden';
+                    el.name = name;
+                    pendingForm.appendChild(el);
+                }
+                el.value = value;
+            }
+            setHidden('confirm_password', passEl.value);
+            if (has2fa) setHidden('confirm_totp', totpEl.value);
+            pendingForm.setAttribute('data-reauth-ok', '1');
+            if (pendingSubmitter && typeof pendingForm.requestSubmit === 'function') {
+                pendingForm.requestSubmit(pendingSubmitter);
+            } else {
+                if (pendingSubmitter && pendingSubmitter.name) setHidden(pendingSubmitter.name, pendingSubmitter.value);
+                pendingForm.submit();
+            }
+        });
+    })();
+    </script>
+</main>
+<%- include('partials/footer') %>

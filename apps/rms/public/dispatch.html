@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-default="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>事件调度台</title>
+    <script>
+    (function () {
+        var k = 'rms_theme';
+        var d = document.documentElement.getAttribute('data-theme-default') || 'dark';
+        var m = d;
+        try {
+            var t = localStorage.getItem(k);
+            if (t === 'light' || t === 'dark' || t === 'system') m = t;
+        } catch (_) {}
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', m === 'system' ? (sysDark ? 'dark' : 'light') : m);
+        document.documentElement.setAttribute('data-theme-mode', m);
+        document.documentElement.classList.add('rms-themed');
+    })();
+    </script>
+    <script src="/platform/platform.js?v=20261203a"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/platform/workspace.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/feedback.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/map-dots.css?v=20261221e">
+    <link rel="stylesheet" href="/device/media-preview.css?v=20261222a">
+    <link rel="stylesheet" href="/platform/topnav.css?v=c1207234428">
+    <link rel="stylesheet" href="/platform/position-track.css?v=20261228a">
+    <link rel="stylesheet" href="css/dispatch-map.css?v=20261228a">
+    <link rel="stylesheet" href="css/console.css?v=20261222d">
+    <script src="/platform/topnav.js?v=c1207234428" defer></script>
+    <script src="/platform/theme.js?v=c1207234428" defer></script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/platform/pwa/icon-192.png">
+    <link rel="apple-touch-icon" href="/platform/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="/platform/pwa/manifest.webmanifest">
+    <meta name="theme-color" content="#2d3c4c">
+    <script src="/platform/icons.js?v=20261114a" defer></script>
+    <script src="/platform/ui.js?v=c1207234428" defer></script>
+    <script src="/platform/feedback.js?v=20261210c" defer></script>
+</head>
+<body class="dispatch-desk work-app" data-brand-title-suffix>
+    <div class="rg-shell" data-rg-view="overview">
+        <header class="workbar dc-bar">
+            <div class="workbar-inner">
+                <div class="workbar-start">
+                    <button id="rg-rail-toggle" type="button" class="dc-bar-toggle" aria-controls="rg-rail" aria-expanded="true" aria-label="切换调度导航">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+                    </button>
+                    <a class="workbar-mark" href="/dashboard.php">AREON</a>
+                    <span class="workbar-section">调度管理</span>
+                </div>
+                <div class="workbar-end">
+                    <span id="header-clock" class="dc-bar-clock" aria-label="本地时间">--:--:--</span>
+                    <a class="workbar-link dc-bar-home" href="/dashboard.php">工作台</a>
+                    <span data-feed-bell class="dc-bar-bell"></span>
+                    <div class="dc-user">
+                        <button id="username-btn" type="button" class="workbar-link dc-user-btn" aria-haspopup="true">
+                            <span id="header-username">账户</span>
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                        </button>
+                        <div id="user-dropdown" data-ptn="rms" class="hidden dc-user-menu">
+                            <button id="logout-btn" type="button" class="dc-user-logout">退出登录</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <div class="rg-body">
+            <aside id="rg-rail" class="rg-rail" aria-label="调度导航">
+                <nav class="rg-rail-nav">
+                    <div class="rg-rail-heading">调度</div>
+                    <button type="button" class="rg-rail-item" data-rg-view="dashboard">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v3H9zM9 7h5v7H9zM2 9h5v5H2z"/></svg>
+                        <span>总览</span>
+                    </button>
+                    <button type="button" class="rg-rail-item is-active" data-rg-view="overview" aria-current="page">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.5M2.5 8h.5M2.5 12h.5"/></svg>
+                        <span>呼叫列表</span>
+                    </button>
+                    <button type="button" class="rg-rail-item" data-rg-view="archive">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v3H2zM3 6v7h10V6M6.5 9h3"/></svg>
+                        <span>归档呼叫</span>
+                    </button>
+                    <div class="rg-rail-heading">资源</div>
+                    <button type="button" class="rg-rail-item" data-rg-view="personnel">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14v-1a3.5 3.5 0 0 1 3.5-3.5h2A3.5 3.5 0 0 1 10.5 13v1M11 3a2.5 2.5 0 0 1 0 5M12.5 10a3 3 0 0 1 2 3v1"/></svg>
+                        <span>人员与设备</span>
+                    </button>
+                    <button type="button" class="rg-rail-item" data-rg-view="units">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM5 6.5h6M5 9.5h6"/></svg>
+                        <span>调度单位</span>
+                    </button>
+                    <div class="rg-rail-heading">态势</div>
+                    <button type="button" class="rg-rail-item" data-rg-view="map">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m1.5 4 4-2 5 2 4-2v10l-4 2-5-2-4 2zM5.5 2v10M10.5 4v10"/></svg>
+                        <span>地图</span>
+                    </button>
+                    <button type="button" class="rg-rail-item" data-rg-view="activity">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h3l2-4.5 3 9 2-4.5h3"/></svg>
+                        <span>实时动态</span>
+                    </button>
+                </nav>
+            </aside>
+            <div id="rg-rail-mask" class="rg-rail-mask" hidden aria-hidden="true"></div>
+            <main class="rg-main" id="rg-main">
+                <div class="rg-page-head">
+                    <div class="rg-page-heading">
+                        <div class="rg-page-location">调度管理<span aria-hidden="true">/</span><span id="rg-location">呼叫列表</span></div>
+                        <h1 class="rg-brand-title" id="rg-page-title">事件调度台</h1>
+                    </div>
+                    <div class="rg-page-actions">
+                        <div class="dc-more-wrap">
+                            <button id="dc-more-toggle" type="button" class="work-button" aria-haspopup="true" aria-expanded="false">更多操作<svg class="dc-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+                            <div id="dc-more-menu" class="dc-more-menu" role="menu" hidden>
+                                <button id="btn-broadcast" type="button" class="dc-more-item" role="menuitem">广播通知</button>
+                                <button id="btn-commanders" type="button" class="dc-more-item" role="menuitem">设置本次指挥官</button>
+                                <button id="btn-export-activity-summary" type="button" class="dc-more-item hidden" role="menuitem">导出本场汇总</button>
+                                <div class="dc-more-sep" aria-hidden="true"></div>
+                                <a id="dc-open-map-display" class="dc-more-item" role="menuitem" href="/rms/map_display.html" target="_blank" rel="noopener noreferrer">在新窗口打开地图展示</a>
+                                <a id="btn-open-people" class="dc-more-item hidden" role="menuitem" href="/admin_edit.php" target="_blank" rel="noopener noreferrer">人员管理</a>
+                                <a id="btn-open-qr-manage" class="dc-more-item hidden" role="menuitem" href="/rtls/map_settings.html?tab=qr" target="_blank" rel="noopener noreferrer">二维码管理</a>
+                                <a id="btn-open-rtls-config" class="dc-more-item hidden" role="menuitem" href="/rtls/map_settings.html" target="_blank" rel="noopener noreferrer">RTLS 配置</a>
+                            </div>
+                        </div>
+                        <button id="btn-admin-add-event" type="button" class="work-button primary">新建呼叫</button>
+                    </div>
+                </div>
+
+                <section class="rg-stats" aria-label="实时统计">
+                    <div class="rg-stat is-calls">
+                        <span class="rg-stat-label">进行中呼叫</span>
+                        <strong id="stat-active-events">—</strong>
+                    </div>
+                    <div class="rg-stat">
+                        <span class="rg-stat-label">待命人员</span>
+                        <strong id="stat-available-users">—</strong>
+                    </div>
+                    <div class="rg-stat">
+                        <span class="rg-stat-label">在线人员</span>
+                        <strong id="stat-online-users">—</strong>
+                    </div>
+                    <div class="rg-stat is-conn">
+                        <span class="rg-stat-label">数据连接</span>
+                        <span id="rg-connection" class="rg-connection" role="status" data-state="pending">正在连接</span>
+                    </div>
+                </section>
+
+                <div id="dc-filter-bar" class="dc-filter-bar" hidden>
+                    <span>正在只看</span>
+                    <strong id="dc-filter-label" class="dc-filter-label"></strong>
+                    <button type="button" id="dc-filter-clear" class="dc-filter-clear">清除筛选</button>
+                </div>
+
+                <section id="dc-active-section" class="rg-card" aria-labelledby="rg-active-title">
+                    <header class="rg-card-hd">
+                        <h2 id="rg-active-title" class="rg-card-title">进行中呼叫 <span id="active-event-count" class="rg-count">—</span></h2>
+                        <div class="rg-card-actions">
+                            <input id="active-event-search" type="search" class="rg-search work-field" placeholder="搜索编号、地点或内容" autocomplete="off" aria-label="搜索进行中呼叫">
+                            <button type="button" id="event-filter-toggle" class="rg-icon-btn work-button small" aria-expanded="false" aria-controls="event-filter-advanced">筛选<span id="event-filter-badge" class="rg-count is-on" hidden></span></button>
+                        </div>
+                    </header>
+                    <div id="event-filter-advanced" class="rg-card-tools rg-tools-advanced" hidden>
+                        <label class="rg-tool">
+                            <span>优先级</span>
+                            <select id="event-filter-priority" class="work-field" aria-label="按优先级筛选">
+                                <option value="">全部优先级</option>
+                                <option value="1">高</option>
+                                <option value="2">中</option>
+                                <option value="3">低</option>
+                            </select>
+                        </label>
+                        <label class="rg-tool">
+                            <span>类型</span>
+                            <select id="event-filter-type" class="work-field" aria-label="按事件类型筛选">
+                                <option value="">全部类型</option>
+                                <option value="医疗事件求助">医疗求助</option>
+                                <option value="安全问题求助">安全求助</option>
+                                <option value="其他问题求助">其他求助</option>
+                            </select>
+                        </label>
+                        <label class="rg-tool">
+                            <span>排序</span>
+                            <select id="event-sort" class="work-field" aria-label="事件排序">
+                                <option value="priority">优先级优先</option>
+                                <option value="time_desc">最新优先</option>
+                                <option value="time_asc">最早优先</option>
+                            </select>
+                        </label>
+                        <button type="button" id="event-filter-reset" class="work-button link small">重置筛选</button>
+                    </div>
+                    <div class="rg-table-wrap">
+                        <table class="rg-table" aria-label="进行中呼叫">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="rg-col-number">呼叫编号</th>
+                                    <th scope="col">事件地点</th>
+                                    <th scope="col" class="rg-col-priority">优先级</th>
+                                    <th scope="col" class="rg-col-status">派发状态</th>
+                                    <th scope="col" class="rg-col-time">上报时间</th>
+                                    <th scope="col" class="rg-col-actions">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-events-list">
+                                <tr><td colspan="6" class="rg-table-message" role="status" data-call-loading>正在加载呼叫…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="rg-archive-page" class="rg-card" aria-labelledby="rg-archive-title">
+                    <div id="dc-completed-section">
+                        <header class="rg-card-hd">
+                            <h2 id="rg-archive-title" class="rg-card-title">已完成呼叫 <span id="completed-event-count" class="rg-count">—</span></h2>
+                            <div class="rg-card-actions">
+                                <input id="event-search" type="search" class="rg-search work-field" placeholder="搜索编号、地点或内容" autocomplete="off" aria-label="搜索已完成呼叫">
+                            </div>
+                        </header>
+                        <div class="rg-table-wrap">
+                            <table class="rg-table" aria-label="已完成呼叫">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" class="rg-col-number">呼叫编号</th>
+                                        <th scope="col">事件地点</th>
+                                        <th scope="col" class="rg-col-priority">优先级</th>
+                                        <th scope="col" class="rg-col-status">派发状态</th>
+                                        <th scope="col" class="rg-col-time">上报时间</th>
+                                        <th scope="col" class="rg-col-actions">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-completed-events-list">
+                                    <tr><td colspan="6" class="rg-table-message" role="status" data-call-loading>正在加载呼叫…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="dc-mod-personnel" class="rg-card rg-card-personnel">
+                    <header class="rg-card-hd">
+                        <h2 class="rg-card-title">人员与设备 <span id="personnel-summary" class="rg-count">—</span></h2>
+                        <div class="rg-card-actions">
+                            <span id="commander-summary" class="rg-hint" title="本次指挥官，在“更多操作”里设置">指挥官：未设置</span>
+                        </div>
+                    </header>
+                    <div id="personnel-tabs" class="rg-tabs" role="tablist" aria-label="人员与独立设备">
+                        <button type="button" class="rg-tab is-active" data-ptab="people" role="tab" aria-selected="true">
+                            人员 <span id="personnel-tab-count" class="rg-count">0</span>
+                        </button>
+                        <button type="button" class="rg-tab" data-ptab="gps" role="tab" aria-selected="false">
+                            独立 GPS 设备 <span id="gps-tab-count" class="rg-count">0</span>
+                        </button>
+                    </div>
+                    <div id="personnel-people-pane" class="rg-pane">
+                        <div class="rg-card-tools">
+                            <input id="personnel-search" type="search" class="rg-search work-field" placeholder="搜索姓名、编号、单位或设备" autocomplete="off" aria-label="搜索人员">
+                            <div id="personnel-status-filters" class="rg-chips" role="group" aria-label="按人员状态筛选"></div>
+                        </div>
+                        <div id="personnel-list" class="rg-list"></div>
+                    </div>
+                    <div id="personnel-gps-pane" class="rg-pane" hidden>
+                        <div id="personnel-gps-list" class="rg-list"></div>
+                    </div>
+                </section>
+
+                <section id="dc-units-section" class="rg-card rg-card-units">
+                    <header class="rg-card-hd">
+                        <h2 class="rg-card-title">单位列表 <span id="units-count" class="rg-count">—</span></h2>
+                        <div class="rg-card-actions">
+                            <input id="device-search" type="search" class="rg-search work-field" placeholder="搜索单位" autocomplete="off" aria-label="搜索单位">
+                            <button type="button" id="device-panel-refresh" class="rg-icon-btn work-button small" title="立即刷新单位与设备位置">刷新</button>
+                        </div>
+                    </header>
+                    <div class="rg-units-body">
+                        <span id="units-team-count" hidden></span>
+                        <div id="rg-teams-list" class="rg-list"></div>
+                    </div>
+                </section>
+
+                <section id="rg-unit-detail-page" class="rg-card rg-card-unit-detail" aria-label="单位详情">
+                    <header class="rg-card-hd">
+                        <span class="rg-card-title">
+                            <span id="rg-unit-title">单位</span>
+                            <span id="rg-unit-count" class="rg-count">0</span>
+                        </span>
+                        <div class="rg-card-actions">
+                            <button type="button" id="rg-unit-back" class="rg-icon-btn work-button small">返回单位列表</button>
+                        </div>
+                    </header>
+                    <div class="rg-unit-detail-body">
+                        <div id="rg-unit-devices" class="rg-unit-devices" hidden></div>
+                        <div class="rg-subhd">单位成员 <span id="rg-unit-member-count" class="rg-subcount">0</span></div>
+                        <div id="rg-unit-members" class="rg-list"></div>
+                    </div>
+                </section>
+
+                <section id="rg-map-card" class="rg-card rg-card-map">
+                    <header class="rg-card-hd">
+                        <nav id="dc-breadcrumb" class="dc-breadcrumb" aria-label="地图位置">
+                            <button type="button" class="dc-crumb is-current" data-nav="root">地图</button>
+                        </nav>
+                        <div class="rg-card-actions">
+                            <button type="button" id="dc-track-toggle" class="rg-icon-btn work-button small" title="按时间范围查询设备历史轨迹" aria-expanded="false" aria-controls="dc-track-panel">历史轨迹</button>
+                            <button type="button" id="dc-layer-toggle" class="rg-icon-btn work-button small" title="显示或隐藏地图图层">图层</button>
+                        </div>
+                    </header>
+                    <div class="rg-map-body">
+                        <div id="dc-layer-panel" class="dc-layer-panel" hidden></div>
+                        <div id="dc-floor-tabs" class="dc-floor-tabs" hidden></div>
+                        <div class="rg-map-canvas">
+                            <div id="dispatch-map" class="dc-map"></div>
+                            <div id="dispatch-indoor-map" class="dc-map" hidden></div>
+                        </div>
+                        <aside id="dc-track-panel" class="dc-track-panel" aria-label="历史轨迹查询" hidden>
+                            <div class="dc-track-head">
+                                <b>历史轨迹</b>
+                                <button type="button" class="work-button small" id="dc-track-close">收起</button>
+                            </div>
+                            <form id="dc-track-form" class="dc-track-form" novalidate>
+                                <label class="dc-track-field">设备（可多选对比）
+                                    <select id="dc-track-devices" class="work-field" multiple size="3" aria-label="选择设备"></select>
+                                </label>
+                                <div class="dc-track-row">
+                                    <label class="dc-track-field">开始
+                                        <input type="datetime-local" id="dc-track-from" class="work-field">
+                                    </label>
+                                    <label class="dc-track-field">结束
+                                        <input type="datetime-local" id="dc-track-to" class="work-field">
+                                    </label>
+                                </div>
+                                <div class="dc-track-row">
+                                    <label class="dc-track-field">来源
+                                        <select id="dc-track-source" class="work-field">
+                                            <option value="">全部来源</option>
+                                            <option value="mqtt">MQTT</option>
+                                            <option value="rs232">RS232</option>
+                                            <option value="gb28181">GB28181</option>
+                                            <option value="client">设备客户端</option>
+                                        </select>
+                                    </label>
+                                    <button type="submit" class="work-button primary small" id="dc-track-query">查询轨迹</button>
+                                    <button type="button" class="work-button small" id="dc-track-clear">清除</button>
+                                </div>
+                            </form>
+                            <p class="dc-track-msg" id="dc-track-msg" role="status"></p>
+                            <div class="dc-track-legend" id="dc-track-legend"></div>
+                            <div class="dc-track-controls" id="dc-track-controls"></div>
+                        </aside>
+                    </div>
+                </section>
+
+                <section class="rg-card rg-card-activity">
+                    <header class="rg-card-hd">
+                        <h2 class="rg-card-title">实时动态 <span id="rg-activity-count" class="rg-count">—</span></h2>
+                    </header>
+                    <div id="rg-activity-list" class="rg-list rg-activity-list"></div>
+                </section>
+
+                <section id="rg-new-event-page" class="rg-card rg-card-new-event" aria-label="新建呼叫">
+                    <header class="rg-card-hd">
+                        <h2 class="rg-card-title">呼叫信息</h2>
+                        <div class="rg-card-actions">
+                            <button type="button" id="btn-close-admin-add-modal" class="rg-icon-btn work-button small">返回</button>
+                        </div>
+                    </header>
+                    <div class="rg-new-event-body">
+                        <form id="form-admin-add-event" class="rg-new-event-form">
+                            <div class="rg-new-grid">
+                                <fieldset class="rg-new-item is-full">
+                                    <legend class="rg-new-label">求助类型 <span class="rg-new-req">*</span></legend>
+                                    <div class="rg-new-types">
+                                        <label class="rg-new-radio">
+                                            <input type="radio" name="admin_report_type" value="医疗事件求助" required>
+                                            <span>医疗求助</span>
+                                        </label>
+                                        <label class="rg-new-radio">
+                                            <input type="radio" name="admin_report_type" value="安全问题求助">
+                                            <span>安全求助</span>
+                                        </label>
+                                        <label class="rg-new-radio">
+                                            <input type="radio" name="admin_report_type" value="其他问题求助">
+                                            <span>其他求助</span>
+                                        </label>
+                                    </div>
+                                </fieldset>
+                                <div class="rg-new-item">
+                                    <label class="rg-new-label" for="admin-event-title">事件地点 <span class="rg-new-req">*</span></label>
+                                    <input type="text" id="admin-event-title" required maxlength="80" placeholder="如：A 馆一层东侧入口" class="rg-new-input work-field">
+                                </div>
+                                <div class="rg-new-item">
+                                    <label class="rg-new-label" for="admin-event-contact">联系方式 <span class="rg-new-req">*</span></label>
+                                    <input type="text" id="admin-event-contact" required maxlength="80" placeholder="姓名或电话" class="rg-new-input work-field">
+                                </div>
+                                <div class="rg-new-item is-full">
+                                    <span class="rg-new-label">地图位置 <span class="rg-new-req">*</span></span>
+                                    <div class="rg-new-loc">
+                                        <div class="rg-new-loc-actions">
+                                            <button type="button" id="btn-pick-event-location" class="work-button">在地图上选点</button>
+                                            <button type="button" id="btn-pick-event-center" class="work-button">用当前地图中心</button>
+                                        </div>
+                                        <div id="admin-event-location-chip">尚未选择位置</div>
+                                    </div>
+                                    <div class="rg-new-qr">
+                                        <label for="admin-event-qr-pick" class="rg-new-hint">或从已有二维码点位带入</label>
+                                        <select id="admin-event-qr-pick" class="rg-new-input work-field">
+                                            <option value="">选择二维码点位（可不选）</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="rg-new-item is-full">
+                                    <label class="rg-new-label" for="admin-event-details">详细情况 <span class="rg-new-req">*</span></label>
+                                    <textarea id="admin-event-details" required maxlength="1000" rows="3" placeholder="伤情、人数、现场情况等" class="rg-new-input work-field"></textarea>
+                                </div>
+                                <div class="rg-new-item">
+                                    <label class="rg-new-label" for="admin-event-priority">优先级</label>
+                                    <select id="admin-event-priority" class="rg-new-input work-field">
+                                        <option value="1">高优先级</option>
+                                        <option value="2">中优先级</option>
+                                        <option value="3" selected>低优先级</option>
+                                    </select>
+                                </div>
+                                <div class="rg-new-item">
+                                    <div class="rg-new-label-row">
+                                        <span class="rg-new-label">派发人员（可不选）</span>
+                                        <div class="rg-new-quick">
+                                            <button type="button" id="btn-event-select-standby">全选待命</button>
+                                            <button type="button" id="btn-event-select-none">清空</button>
+                                        </div>
+                                    </div>
+                                    <div id="admin-event-user-list" class="dc-pick-list"></div>
+                                </div>
+                            </div>
+                            <div class="rg-new-actions">
+                                <button type="button" id="btn-cancel-admin-add-event" class="work-button">取消</button>
+                                <button type="submit" id="btn-submit-admin-event" class="work-button primary">提交呼叫</button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <div id="modal-batch-assign" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="batch-assign-title">
+        <div class="work-modal-box dc-modal-box is-wide">
+            <h3 id="batch-assign-title" class="work-modal-title">派发人员</h3>
+            <div class="work-modal-body dc-modal-body">
+                <div id="batch-assign-event-context" class="hidden dc-modal-context">
+                    <span class="dc-modal-context-label">当前事件</span>
+                    <div id="batch-assign-event-label" class="dc-modal-context-title"></div>
+                    <div id="batch-assign-hint" class="work-hint">已指派的人默认勾选，取消勾选再保存就会取消指派。</div>
+                </div>
+                <div id="batch-assign-event-picker" class="dc-field">
+                    <label for="batch-assign-event">目标事件</label>
+                    <select id="batch-assign-event" class="work-field"></select>
+                </div>
+                <div class="dc-field-head">
+                    <span>选择人员</span>
+                    <span class="dc-quick">
+                        <button type="button" id="btn-batch-select-standby">全选待命</button>
+                        <button type="button" id="btn-batch-select-none">清空</button>
+                    </span>
+                </div>
+                <div id="batch-assign-user-list" class="dc-pick-list is-tall"></div>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-batch-assign" class="work-button">取消</button>
+                <button type="button" id="btn-confirm-batch-assign" class="work-button primary">确认派发</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-broadcast" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="broadcast-title">
+        <div class="work-modal-box dc-modal-box is-wide">
+            <h3 id="broadcast-title" class="work-modal-title">调度广播</h3>
+            <div class="work-modal-body dc-modal-body">
+                <div class="dc-field">
+                    <span class="dc-field-label">广播范围</span>
+                    <div id="broadcast-scope-chips" class="dc-scope"></div>
+                    <label class="dc-check">
+                        <input type="checkbox" id="broadcast-include-unavailable">
+                        也发给状态为“不可用”的人
+                    </label>
+                </div>
+                <div id="broadcast-user-pick-wrap" class="hidden dc-field">
+                    <div class="dc-field-head">
+                        <span>自选人员</span>
+                        <span class="dc-quick">
+                            <button type="button" id="btn-broadcast-pick-all">全选当前</button>
+                            <button type="button" id="btn-broadcast-pick-none">清空</button>
+                        </span>
+                    </div>
+                    <div id="broadcast-user-list" class="dc-pick-list"></div>
+                </div>
+                <div id="broadcast-preview" class="dc-preview">
+                    将通知 <strong id="broadcast-preview-count">0</strong> 人
+                    <div id="broadcast-preview-names" class="dc-preview-names"></div>
+                </div>
+                <div class="dc-field">
+                    <label for="broadcast-message">通知内容</label>
+                    <textarea id="broadcast-message" rows="3" maxlength="1000" placeholder="要广播的内容" class="work-field"></textarea>
+                </div>
+                <div class="dc-field">
+                    <span class="dc-field-label">发送渠道</span>
+                    <div class="dc-segment">
+                        <label><input type="radio" name="broadcast_channel" value="terminal"><span>终端</span></label>
+                        <label><input type="radio" name="broadcast_channel" value="wecom"><span>企业微信</span></label>
+                        <label><input type="radio" name="broadcast_channel" value="all" checked><span>全部</span></label>
+                    </div>
+                </div>
+            </div>
+            <div class="work-modal-foot dc-modal-foot">
+                <button type="button" id="btn-open-broadcast-history" class="work-button link dc-foot-start">广播历史</button>
+                <button type="button" id="btn-close-broadcast" class="work-button">取消</button>
+                <button type="button" id="btn-confirm-broadcast" class="work-button primary">发送广播</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-broadcast-history" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="broadcast-history-title">
+        <div class="work-modal-box dc-modal-box is-wide">
+            <h3 id="broadcast-history-title" class="work-modal-title">广播历史</h3>
+            <div class="work-modal-body dc-modal-body">
+                <div id="broadcast-history-list" class="dc-history"></div>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-broadcast-history" class="work-button">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-commanders" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="commanders-title">
+        <div class="work-modal-box dc-modal-box is-wide">
+            <h3 id="commanders-title" class="work-modal-title">本次指挥官</h3>
+            <div class="work-modal-body dc-modal-body">
+                <p class="work-hint">可以多选。仅作本次指挥官标记展示，不参与通知投递；通知对象与渠道请在系统设置的通知规则中配置。</p>
+                <div class="dc-field-head">
+                    <span>选择人员</span>
+                    <span class="dc-quick">
+                        <button type="button" id="btn-commander-pick-all">全选</button>
+                        <button type="button" id="btn-commander-pick-none">清空</button>
+                    </span>
+                </div>
+                <div id="commander-user-list" class="dc-pick-list is-tall"></div>
+                <p id="commanders-msg" class="dc-modal-msg"></p>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-commanders" class="work-button">取消</button>
+                <button type="button" id="btn-confirm-commanders" class="work-button primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-unicast" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="unicast-title">
+        <div class="work-modal-box dc-modal-box">
+            <h3 id="unicast-title" class="work-modal-title">单呼通知</h3>
+            <div class="work-modal-body dc-modal-body">
+                <p class="dc-modal-lead">发给：<strong id="unicast-target-name"></strong></p>
+                <input type="hidden" id="unicast-target-id" value="">
+                <div class="dc-field">
+                    <label for="unicast-message">通知内容</label>
+                    <textarea id="unicast-message" rows="4" maxlength="1000" placeholder="要发送的内容" class="work-field"></textarea>
+                </div>
+                <div class="dc-field">
+                    <span class="dc-field-label">发送渠道</span>
+                    <div class="dc-options">
+                        <label class="dc-check"><input type="radio" name="unicast_channel" value="terminal">只发终端</label>
+                        <label class="dc-check"><input type="radio" name="unicast_channel" value="wecom">只发企业微信</label>
+                        <label class="dc-check"><input type="radio" name="unicast_channel" value="all" checked>终端和企业微信都发</label>
+                    </div>
+                </div>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-unicast" class="work-button">取消</button>
+                <button type="button" id="btn-confirm-unicast" class="work-button primary">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-unicast-history" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="unicast-history-title">
+        <div class="work-modal-box dc-modal-box is-wide">
+            <h3 id="unicast-history-title" class="work-modal-title">单呼历史：<span id="unicast-history-name"></span></h3>
+            <div class="work-modal-body dc-modal-body">
+                <div id="unicast-history-list" class="dc-history"></div>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-unicast-history" class="work-button">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-export-activity" class="work-modal dc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="export-activity-title">
+        <div class="work-modal-box dc-modal-box">
+            <h3 id="export-activity-title" class="work-modal-title">导出本场事件汇总</h3>
+            <div class="work-modal-body dc-modal-body">
+                <p class="work-hint">导出当前调度台的全部事件，生成 PDF。</p>
+                <div class="dc-field">
+                    <label for="export-activity-name">活动名称 <span class="rg-new-req">*</span></label>
+                    <input id="export-activity-name" type="text" maxlength="80" class="work-field">
+                </div>
+                <div class="dc-field">
+                    <label for="export-activity-date">活动日期 <span class="rg-new-req">*</span></label>
+                    <input id="export-activity-date" type="date" class="work-field">
+                </div>
+                <p id="export-activity-hint" class="hidden dc-modal-msg is-error"></p>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="btn-close-export-activity" class="work-button">取消</button>
+                <button type="button" id="btn-confirm-export-activity" class="work-button primary">生成 PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dc-event-menu" class="dc-event-menu hidden" role="menu" aria-label="事件操作">
+        <button type="button" data-menu-action="detail" role="menuitem">打开详情页</button>
+        <button type="button" data-menu-action="assign" role="menuitem">指派人员</button>
+        <button type="button" data-menu-action="complete" role="menuitem">标记完成</button>
+        <button type="button" data-menu-action="reopen" role="menuitem">重新打开</button>
+    </div>
+
+    <div id="dc-new-event-notice" class="dc-new-event-notice hidden" role="status" aria-live="polite">
+        <div class="dc-new-event-main">
+            <div class="dc-new-event-kicker">新呼叫 <span id="dc-new-event-extra"></span></div>
+            <div id="dc-new-event-title" class="dc-new-event-title">—</div>
+            <div id="dc-new-event-meta" class="dc-new-event-meta"></div>
+        </div>
+        <div class="dc-new-event-actions">
+            <button type="button" id="dc-new-event-open" class="work-button primary small">查看</button>
+        </div>
+    </div>
+
+    <audio id="alarm-audio" src="sounds/alarm.mp3" preload="auto"></audio>
+    <audio id="event-tone" src="sounds/event_tone.mp3" preload="auto" loop></audio>
+    <audio id="sla-warn-tone" src="sounds/sla_warn_tone.mp3" preload="auto"></audio>
+    <audio id="sla-timeout-tone" src="sounds/sla_timeout_tone.mp3" preload="auto"></audio>
+
+    <script src="/platform/branding.js?v=20261222a"></script>
+    <script src="/rms/socket.io/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+    <script src="/rtls/plan-render.js?v=20261113a"></script>
+    <script src="js/common.js?v=20261115f" defer></script>
+    <script src="/platform/map-dots.js?v=20261221e"></script>
+    <script src="/device/player-core.js?v=20261213c"></script>
+    <script src="/device/media-preview.js?v=20261222c"></script>
+    <script src="js/admin.js?v=20261222d" defer></script>
+    <script src="/platform/position-track.js?v=20261228a"></script>
+    <script src="js/dispatch-map.js?v=20261228a" defer></script>
+    <script src="js/dispatch-console.js?v=20261228a" defer></script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AREON Serial Client for Windows MSI（WiX v3/v4 兼容结构示意）。
+  正式发布前由发布流程替换 ProductVersion / 签名证书 / 安装包源路径。
+  安装内容：后台服务可执行文件 + 桌面管理界面 + 服务注册（自动启动）+ 开始菜单快捷方式。
+  升级：MajorUpgrade 保留 ProgramData\AREON\SerialClient 下的配置、凭据、未补传缓存。
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="AREON Serial Client" Language="2052" Version="0.1.0"
+           Manufacturer="AREON" UpgradeCode="6F1D6B2E-6B7A-4C1E-9E2B-7A0F5F3C9D11">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的 AREON Serial Client。" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="AREON Serial Client">
+          <Component Id="ServiceExe" Guid="A1B2C3D4-1111-4AAA-9BBB-000000000001" Win64="yes">
+            <File Id="areon_serial_service_exe" Source="..\..\target\release\areon-serial-service.exe" KeyPath="yes" />
+            <ServiceInstall Id="InstallService" Name="AREONSerialClient" DisplayName="AREON Serial Client Service"
+                            Description="AREON RS232 串口采集后台服务" Type="ownProcess"
+                            Start="auto" Account="LocalSystem" ErrorControl="normal" Vital="yes" />
+            <ServiceControl Id="ControlService" Name="AREONSerialClient" Start="install"
+                            Stop="both" Remove="uninstall" Wait="yes" />
+          </Component>
+          <Component Id="UiExe" Guid="A1B2C3D4-1111-4AAA-9BBB-000000000002" Win64="yes">
+            <File Id="areon_serial_ui_exe" Source="..\..\target\release\areon-serial-client-ui.exe" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="CommonAppDataFolder">
+        <Directory Id="DataFolder" Name="AREON">
+          <Directory Id="ClientDataFolder" Name="SerialClient" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="MenuFolder" Name="AREON Serial Client" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="ClientDataFolder">
+      <Component Id="DataPermissions" Guid="A1B2C3D4-1111-4AAA-9BBB-000000000003" Win64="yes">
+        <CreateFolder>
+          <Permission User="SYSTEM" GenericAll="yes" />
+          <Permission User="Administrators" GenericAll="yes" />
+          <Permission User="Users" Read="yes" />
+        </CreateFolder>
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="MenuFolder">
+      <Component Id="StartMenu" Guid="A1B2C3D4-1111-4AAA-9BBB-000000000004">
+        <Shortcut Id="UiShortcut" Name="AREON Serial Client" Target="[INSTALLFOLDER]areon-serial-client-ui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveMenu" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\AREON\SerialClient" Name="menu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="AREON Serial Client" Level="1">
+      <ComponentRef Id="ServiceExe" />
+      <ComponentRef Id="UiExe" />
+      <ComponentRef Id="DataPermissions" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+
+    <!-- 卸载不删除 ProgramData\AREON\SerialClient 中的配置、凭据与未补传缓存 -->
+  </Product>
+</Wix>

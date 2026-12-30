@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+<main class="work-page account-page login-page">
+    <section class="work-panel" aria-labelledby="login-heading">
+        <h1 class="work-panel-title" id="login-heading"><%= branding.login_title %></h1>
+        <div class="account-body">
+            <% if (error) { %><p class="work-message is-error" role="alert"><%= error %></p><% } %>
+            <form method="POST" class="work-form">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <% if (typeof redirect !== 'undefined' && redirect) { %>
+                    <input type="hidden" name="redirect" value="<%= redirect %>">
+                <% } %>
+                <label for="login-username">账号</label>
+                <input id="login-username" class="work-field" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+                <label for="login-password">密码</label>
+                <input id="login-password" class="work-field" type="password" name="password" autocomplete="current-password" required>
+                <button class="work-button primary block" type="submit">登录</button>
+            </form>
+        </div>
+    </section>
+    <p class="account-foot">忘记密码请联系管理员重置。</p>
+</main>
+<%- include('partials/footer') %>

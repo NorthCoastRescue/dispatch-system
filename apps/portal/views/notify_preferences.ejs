@@ -1,0 +1,91 @@
+<%- include('partials/header') %>
+<%
+var CHANNEL_LABEL = { internal: '站内消息', wecom: '企业微信', smtp: '邮件', webhook: 'Webhook' };
+var channelLabel = function (c) { return CHANNEL_LABEL[c] || c; };
+%>
+<style>
+    .notify-pref { max-width: 760px; }
+    .notify-pref .lead { margin: 0 0 14px; color: var(--work-muted); font-size: 13px; line-height: 1.7; }
+    .notify-pref .panel + .panel { margin-top: 14px; }
+    .notify-pref .panel-body { padding: 12px 14px; }
+    .notify-pref .pref-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--work-line-soft); }
+    .notify-pref .pref-row:last-child { border-bottom: 0; }
+    .notify-pref .pref-title { font-size: 14px; font-weight: 600; }
+    .notify-pref .pref-desc { margin-top: 3px; color: var(--work-muted); font-size: 12px; line-height: 1.6; }
+    .notify-pref .tag { flex: none; padding: 0 6px; border: 1px solid var(--work-line); border-radius: 2px; background: var(--work-subtle); color: var(--work-muted); font-size: 11px; }
+    .notify-pref .tag.on { border-color: var(--work-good); color: var(--work-good); }
+    .notify-pref .tag.off { border-color: var(--work-danger); color: var(--work-danger); }
+    .notify-pref .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 4px; }
+    .notify-pref .form-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--work-muted); font-size: 12px; }
+    .notify-pref .form-grid select, .notify-pref .form-grid input[type="time"] {
+        min-height: 32px; padding: 5px 8px; border: 1px solid var(--work-input); border-radius: 3px;
+        background: var(--pt-input-bg); color: var(--work-text); font: 13px/1.4 var(--work-font);
+    }
+    .notify-pref .actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .notify-pref .hint { margin: 8px 0 0; color: var(--work-muted); font-size: 12px; line-height: 1.7; }
+    .notify-pref .ok { color: var(--work-good); font-size: 13px; }
+</style>
+<main class="work-page notify-pref">
+    <header class="work-page-header">
+        <h1 class="work-title">我的通知偏好</h1>
+    </header>
+    <p class="lead">这里只影响你自己收到的通知。紧急呼救等紧急通知始终发送，不受免打扰影响。</p>
+    <% if (saved) { %><p class="ok">已保存</p><% } %>
+
+    <section class="work-panel panel">
+        <div class="work-panel-title">现在的设置</div>
+        <div class="panel-body">
+            <% if (!prefs.length) { %>
+            <div class="pref-row"><div class="pref-desc">还没有单独设置，默认接收全部通知。</div></div>
+            <% } %>
+            <% prefs.forEach(function (p) { %>
+            <div class="pref-row">
+                <div>
+                    <div class="pref-title"><%= channelLabel(p.channel_code) %><%= p.module === '*' ? '' : '（' + (p.module === 'dispatch' ? '调度通知' : p.module) + '）' %></div>
+                    <div class="pref-desc"><%= p.quiet_hours && p.quiet_hours.start ? ('免打扰：' + p.quiet_hours.start + ' - ' + p.quiet_hours.end) : '未设置免打扰' %></div>
+                </div>
+                <span class="tag <%= p.enabled ? 'on' : 'off' %>"><%= p.enabled ? '接收' : '关闭' %></span>
+            </div>
+            <% }); %>
+        </div>
+    </section>
+
+    <section class="work-panel panel">
+        <div class="work-panel-title">修改设置</div>
+        <div class="panel-body">
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="<%= csrf %>">
+                <div class="form-grid">
+                    <label>哪种通知
+                        <select name="channel_code">
+                            <option value="internal">站内消息</option>
+                            <option value="wecom">企业微信</option>
+                            <option value="smtp">邮件</option>
+                        </select>
+                    </label>
+                    <label>哪个范围
+                        <select name="module">
+                            <option value="*">全部通知</option>
+                            <option value="dispatch">只限调度通知</option>
+                        </select>
+                    </label>
+                    <label>是否接收
+                        <select name="enabled">
+                            <option value="1">接收</option>
+                            <option value="0">关闭（紧急通知仍会收到）</option>
+                        </select>
+                    </label>
+                    <label>免打扰开始
+                        <input type="time" name="quiet_start">
+                    </label>
+                    <label>免打扰结束
+                        <input type="time" name="quiet_end">
+                    </label>
+                </div>
+                <p class="hint">免打扰时间留空表示不设置。紧急通知会忽略免打扰。</p>
+                <div class="actions"><button class="work-button primary" type="submit">保存设置</button></div>
+            </form>
+        </div>
+    </section>
+</main>
+<%- include('partials/footer') %>

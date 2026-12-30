@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AREON Serial Client</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>AREON Serial Client</strong>
+      <span id="version" class="muted"></span>
+    </div>
+    <div class="top-status">
+      <span id="service-pill" class="pill">服务检测中…</span>
+      <span id="ws-pill" class="pill">—</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-page="home">首页</button>
+    <button class="tab" data-page="ports">串口管理</button>
+    <button class="tab" data-page="debug">数据调试</button>
+    <button class="tab" data-page="service">服务管理</button>
+  </nav>
+
+  <main>
+    <section id="page-home" class="page active">
+      <div class="cards" id="home-cards"></div>
+      <div class="panel">
+        <h3>客户端接入</h3>
+        <div class="form-grid">
+          <label>AREON 服务端地址
+            <input id="server-url" placeholder="https://areon.example.com" />
+          </label>
+          <label>客户端名称
+            <input id="client-name" placeholder="现场 A 串口终端" maxlength="128" />
+          </label>
+          <label>心跳间隔（秒）
+            <input id="heartbeat" type="number" min="5" max="60" value="15" />
+          </label>
+        </div>
+        <div class="row">
+          <button id="btn-save-config">保存配置</button>
+          <button id="btn-register" class="primary">注册客户端</button>
+          <span id="register-result" class="muted"></span>
+        </div>
+        <p class="hint">首次使用需点击“注册客户端”，由 AREON 管理员审核授权并分配组织后方可连接；待审核期间不会上传数据。</p>
+      </div>
+    </section>
+
+    <section id="page-ports" class="page">
+      <div class="panel">
+        <h3>本机串口</h3>
+        <div class="row">
+          <button id="btn-list-ports">刷新串口列表</button>
+          <span id="ports-list" class="muted"></span>
+        </div>
+        <h3>本地串口配置</h3>
+        <div class="form-grid">
+          <label>实例 ID <input id="inst-id" placeholder="inst-1" maxlength="64" /></label>
+          <label>串口名称 <input id="inst-port" placeholder="COM3 或 /dev/ttyUSB0" /></label>
+          <label>标签 <input id="inst-label" placeholder="温湿度仪" /></label>
+          <label>波特率 <input id="inst-baud" type="number" value="9600" /></label>
+          <label>数据位
+            <select id="inst-data-bits">
+              <option value="8">8</option><option value="7">7</option>
+              <option value="6">6</option><option value="5">5</option>
+            </select>
+          </label>
+          <label>停止位
+            <select id="inst-stop-bits">
+              <option value="1">1</option><option value="1.5">1.5（按平台能力）</option><option value="2">2</option>
+            </select>
+          </label>
+          <label>校验位
+            <select id="inst-parity">
+              <option value="none">None</option><option value="even">Even</option>
+              <option value="odd">Odd</option><option value="mark">Mark（按平台能力）</option>
+              <option value="space">Space（按平台能力）</option>
+            </select>
+          </label>
+          <label>流控
+            <select id="inst-flow">
+              <option value="none">None</option><option value="rts_cts">RTS/CTS</option>
+              <option value="xon_xoff">XON/XOFF</option>
+            </select>
+          </label>
+          <label>读取超时（ms）<input id="inst-read-timeout" type="number" value="200" /></label>
+          <label>写入超时（ms）<input id="inst-write-timeout" type="number" value="1000" /></label>
+          <label>本地缓冲（字节）<input id="inst-buffer" type="number" value="65536" /></label>
+          <label>自动重连 / 间隔（ms）
+            <span class="inline">
+              <input id="inst-auto-reconnect" type="checkbox" checked />
+              <input id="inst-reconnect-ms" type="number" value="3000" />
+            </span>
+          </label>
+        </div>
+        <div class="row">
+          <button id="btn-save-instance" class="primary">保存本地串口配置</button>
+          <button id="btn-test-port">测试串口</button>
+          <span id="instance-result" class="muted"></span>
+        </div>
+        <p class="hint">删除本地串口配置不会删除 AREON 正式设备档案与历史数据；正式设备绑定需由 AREON 管理员在服务端完成。</p>
+        <table class="table">
+          <thead>
+            <tr><th>实例 ID</th><th>串口</th><th>绑定设备</th><th>状态</th><th>帧数</th><th>最近数据</th><th>操作</th></tr>
+          </thead>
+          <tbody id="instances-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="page-debug" class="page">
+      <div class="panel">
+        <h3>数据调试（最近 200 帧，不含令牌等敏感信息）</h3>
+        <div class="row">
+          <button id="btn-debug-refresh">刷新</button>
+          <label class="inline"><input id="debug-hex" type="checkbox" /> 显示 HEX</label>
+        </div>
+        <div id="debug-list" class="debug-list"></div>
+      </div>
+    </section>
+
+    <section id="page-service" class="page">
+      <div class="panel">
+        <h3>后台服务</h3>
+        <div id="service-info" class="kv"></div>
+        <p class="hint">后台服务由操作系统服务管理器（Windows Service / systemd）管理，关闭本窗口不会停止采集服务。桌面界面不提供任意启停命令，请使用系统服务管理器或安装包提供的管理方式。</p>
+        <div class="row">
+          <button id="btn-request-config">刷新配置</button>
+          <button id="btn-reload-config">重新加载本地配置</button>
+          <button id="btn-logs">查看日志</button>
+        </div>
+        <pre id="logs-box" class="logs"></pre>
+      </div>
+      <div class="panel">
+        <h3>网络连接诊断</h3>
+        <button id="btn-diag">开始诊断</button>
+        <pre id="diag-box" class="logs"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

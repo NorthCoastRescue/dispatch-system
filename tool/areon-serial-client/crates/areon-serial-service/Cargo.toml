@@ -1,0 +1,19 @@
+[package]
+name = "areon-serial-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "areon-serial-service"
+path = "src/main.rs"
+
+[dependencies]
+areon-client-core = { path = "../areon-client-core" }
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.7"

@@ -1,0 +1,1848 @@
+<%- include('partials/header') %>
+<style>
+    .settings-wrap { width: 100%; }
+    .settings-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .settings-tabs {
+        position: sticky; top: 14px; padding: 0; overflow: hidden;
+        border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-panel); box-shadow: var(--work-shadow);
+    }
+    .settings-group + .settings-group { border-top: 1px solid var(--work-line); }
+    .settings-group-title {
+        padding: 7px 12px 5px; background: var(--work-subtle); border-bottom: 1px solid var(--work-line-soft);
+        color: var(--work-muted); font-size: 12px; font-weight: 600;
+    }
+    .settings-tab {
+        display: block; width: 100%; margin: 0; padding: 8px 12px 8px 14px; border: 0; border-left: 3px solid transparent;
+        background: none; color: var(--work-text); font: 13px/1.5 var(--work-font); text-align: left; cursor: pointer;
+    }
+    .settings-tab + .settings-tab { border-top: 1px solid var(--work-line-soft); }
+    .settings-tab:hover { background: var(--work-hover); color: var(--work-link); }
+    .settings-tab.active { border-left-color: var(--work-accent); background: var(--work-selected); color: var(--work-text); font-weight: 600; }
+    .settings-tab:focus-visible { outline: 2px solid var(--work-link); outline-offset: -2px; }
+    .settings-tab.is-summary { color: var(--work-link); font-weight: 400; }
+    .settings-tab.is-summary:hover { background: transparent; text-decoration: underline; }
+    .settings-tab.is-summary.active { border-left-color: transparent; background: transparent; color: var(--work-link); text-decoration: underline; }
+    .settings-panel { display: none; }
+    .settings-panel.active { display: block; }
+    .settings-card { padding: 0 18px 18px; border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-panel); box-shadow: var(--work-shadow); }
+    .settings-card h3 {
+        margin: 0 -18px 14px; padding: 10px 18px; border-bottom: 1px solid var(--work-line); border-radius: 3px 3px 0 0;
+        background: var(--work-head); color: var(--work-text); font-size: 15px; font-weight: 600;
+    }
+    .settings-card .cat-desc { margin: -4px 0 16px; color: var(--work-muted); font-size: 13px; }
+    .subtabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 16px; padding-left: 2px; border-bottom: 1px solid var(--work-line); }
+    .subtab {
+        position: relative; top: 1px; padding: 6px 13px; border: 1px solid transparent; border-bottom: 0; border-radius: 3px 3px 0 0;
+        background: none; color: var(--work-link); font: 13px/1.5 var(--work-font); cursor: pointer;
+    }
+    .subtab:hover { background: var(--work-hover); border-color: var(--work-line-soft); }
+    .subtab.active { background: var(--work-panel); border-color: var(--work-line); color: var(--work-text); font-weight: 600; cursor: default; }
+    .settings-section { display: none; }
+    .settings-section.active { display: block; }
+    .settings-section h4 { margin: 0 0 4px; font-size: 14px; color: var(--work-text); }
+    .settings-section .sec-desc { margin: 0 0 14px; color: var(--work-muted); font-size: 12px; line-height: 1.6; }
+    .sla-group { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--work-line-soft); border-radius: 3px; background: var(--work-subtle); }
+    .sla-group h5 { margin: 0 0 10px; font-size: 13px; color: var(--work-text); }
+    .sla-rows { display: flex; flex-direction: column; gap: 8px; }
+    .sla-row { display: grid; grid-template-columns: 80px 1fr 1fr 1fr; gap: 10px; align-items: end; }
+    .sla-row .prio-label { padding-bottom: 8px; color: var(--work-text); font-size: 13px; font-weight: 600; }
+    .field { max-width: 760px; margin-bottom: 15px; }
+    .field.compact { margin-bottom: 0; }
+    .field label { display: block; margin-bottom: 4px; color: var(--work-text); font-size: 13px; font-weight: 600; }
+    .field input, .field textarea, .field select {
+        width: 100%; box-sizing: border-box; min-height: 34px; padding: 6px 9px; border: 1px solid var(--work-input); border-radius: 3px;
+        background: var(--pt-input-bg); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06); color: var(--work-text); font: 13px/1.4 var(--work-font);
+    }
+    .field textarea { min-height: 72px; resize: vertical; }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: #6b9fd4; outline: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06), var(--work-glow); }
+    .field-with-unit { position: relative; }
+    .field-with-unit input { padding-right: 42px; }
+    .field-with-unit .unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--work-muted); font-size: 12px; pointer-events: none; }
+    .alarm-rules-panel .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 14px; }
+    .alarm-rules-panel .field { max-width: none; }
+    .alarm-rules-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .alarm-rules-actions button {
+        min-height: 32px; padding: 4px 16px; border: 1px solid var(--work-input); border-radius: 3px;
+        background: linear-gradient(var(--work-btn-top), var(--work-btn-bottom)); color: var(--work-text);
+        font: 13px var(--work-font); cursor: pointer;
+    }
+    .alarm-rules-actions button.primary { border-color: var(--work-primary-line); background: linear-gradient(var(--work-primary-top), var(--work-primary)); color: #fff; }
+    .alarm-rules-actions button.danger { color: var(--work-danger); }
+    .settings-actions {
+        display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; position: sticky; bottom: 0; z-index: 3;
+        margin-top: 14px; padding: 10px 14px; border: 1px solid var(--work-line); border-radius: 3px;
+        background: var(--work-subtle); box-shadow: 0 -2px 6px rgba(0, 0, 0, .05);
+    }
+    .settings-actions .btn-save {
+        min-height: 32px; padding: 4px 20px; border: 1px solid var(--work-primary-line); border-radius: 3px;
+        background: linear-gradient(var(--work-primary-top), var(--work-primary)); color: #fff; font: 600 13px var(--work-font); cursor: pointer;
+    }
+    .settings-actions .btn-save:hover { background: var(--work-primary); }
+    .settings-actions .btn-save:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .2); }
+    .settings-msg { font-size: 13px; }
+    .settings-msg.ok { color: var(--work-good); }
+    .settings-msg.err { color: var(--work-danger); }
+    .settings-hint { margin-top: 8px; color: var(--work-muted); font-size: 12px; line-height: 1.6; }
+    .perm-table { width: 100%; border-collapse: collapse; background: var(--work-panel); }
+    .perm-table th, .perm-table td { padding: 8px 10px; border: 1px solid var(--work-line-soft); font-size: 13px; text-align: left; font-weight: normal; }
+    .perm-table th { background: var(--work-subtle); color: var(--work-muted); font-size: 12px; font-weight: 600; }
+    .perm-table td.c, .perm-table th.c { text-align: center; width: 110px; }
+    .perm-table td small { margin-left: 8px; color: var(--work-muted); font-size: 11px; }
+    [hidden] { display: none !important; }
+    .cat-table input[type="text"], .cat-table select, .cat-table input[type="number"] {
+        width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid var(--work-input); border-radius: 3px;
+        background: var(--pt-input-bg); color: var(--work-text); font: 13px var(--work-font);
+    }
+    .cat-table input[type="color"] { width: 46px; height: 30px; padding: 2px; border: 1px solid var(--work-input); border-radius: 3px; background: none; cursor: pointer; }
+    .cat-table code { color: var(--work-muted); font: 12px var(--work-mono); }
+    .cat-table td.c button,
+    .nav-editor-toolbar button,
+    .nav-item-actions button,
+    .pwa-icon-actions button {
+        min-height: 28px; margin: 0 2px; padding: 3px 11px; border: 1px solid var(--work-input); border-radius: 3px;
+        background: linear-gradient(var(--work-btn-top), var(--work-btn-bottom)); color: var(--work-text); font: 12px var(--work-font); cursor: pointer;
+    }
+    .cat-table td.c button:hover, .nav-editor-toolbar button:hover, .nav-item-actions button:hover { background: var(--work-btn-hover); }
+    .cat-table td.c button:active, .nav-editor-toolbar button:active, .nav-item-actions button:active { box-shadow: inset 0 2px 3px rgba(0, 0, 0, .12); }
+    .cat-table td.c button.danger, .nav-item-actions button.danger { color: var(--work-danger); }
+    .cat-table td.c button:disabled, .nav-item-actions button:disabled { opacity: .45; cursor: default; }
+    .pwa-icon-actions button { border-color: var(--work-primary-line); background: linear-gradient(var(--work-primary-top), var(--work-primary)); color: #fff; font-size: 13px; padding-inline: 16px; }
+    .pwa-icon-actions button:disabled { opacity: .6; cursor: wait; }
+    .pwa-icon-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+    .pwa-icon-row img { width: 96px; height: 96px; flex: none; object-fit: cover; border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-subtle); }
+    .pwa-icon-side { flex: 1 1 320px; min-width: 240px; }
+    .pwa-icon-hint { margin: 0 0 10px; color: var(--work-muted); font-size: 12px; line-height: 1.6; }
+    .pwa-icon-side input[type="file"] { width: 100%; margin-bottom: 10px; font-size: 13px; }
+    .pwa-icon-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .nav-editor-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .nav-item-card { margin-bottom: 10px; padding: 12px; border: 1px solid var(--work-line-soft); border-radius: 3px; background: var(--work-subtle); }
+    .nav-item-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .nav-item-hd .idx { color: var(--work-muted); font-size: 12px; font-weight: 600; }
+    .nav-item-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+    .nav-item-card.is-moved { border-color: var(--work-accent); box-shadow: 0 0 0 2px rgba(226, 134, 29, .2); }
+    .nav-groups { display: flex; flex-direction: column; gap: 12px; }
+    .nav-group { border: 1px solid var(--work-line); border-radius: 3px; background: var(--work-panel); }
+    .nav-group-hd {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        padding: 8px 10px; border-bottom: 1px solid var(--work-line-soft); background: var(--work-subtle);
+    }
+    .nav-group-label { flex: 1 1 180px; min-width: 130px; max-width: 300px; }
+    .nav-group-count { color: var(--work-muted); font-size: 12px; }
+    .nav-group-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-height: 52px; }
+    .nav-group-body.is-drop { outline: 2px dashed var(--work-accent); outline-offset: -4px; background: var(--work-hover); }
+    .nav-group-body .nav-item-card { margin-bottom: 0; }
+    .nav-group-empty { padding: 12px; border: 1px dashed var(--work-line); border-radius: 3px; color: var(--work-muted); font-size: 12px; text-align: center; }
+    .nav-item-card[draggable="true"] .nav-item-hd { cursor: grab; }
+    .nav-item-card.is-dragging { opacity: .45; }
+    .nav-move { display: inline-flex; align-items: center; gap: 6px; color: var(--work-muted); font-size: 12px; }
+    .nav-move select { max-width: 180px; }
+    .nav-grid-fields { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .nav-grid-fields-2 { display: grid; grid-template-columns: 1fr 140px 140px; gap: 10px; margin-top: 10px; }
+    .nav-checks { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; color: var(--work-text); font-size: 13px; }
+    .nav-checks label { display: inline-flex; align-items: center; gap: 6px; }
+    @media (max-width: 860px) {
+        .settings-layout { grid-template-columns: 1fr; }
+        .sla-row { grid-template-columns: 1fr; }
+        .sla-row .prio-label { padding-bottom: 0; }
+        .nav-grid-fields, .nav-grid-fields-2 { grid-template-columns: 1fr; }
+    }
+</style>
+<main class="work-page settings-page">
+    <div class="settings-wrap">
+        <header class="work-page-header"><h1 class="work-title">系统设置</h1></header>
+
+        <% var ACTIVE_CAT = (typeof activeCat !== 'undefined' && activeCat) ? activeCat : ''; %>
+        <%
+        var CAT_KEYS = Object.keys(categories);
+        var CAT_GROUP_DEF = [
+            { label: '平台基础', keys: ['branding', 'pwa', 'nav'] },
+            { label: '业务配置', keys: ['rms', 'notify', 'map', 'records', 'inventory', 'wbgt'] },
+            { label: '设备接入', keys: ['device_access'] },
+            { label: '记录与审计', keys: ['logs'] }
+        ];
+        var catGroups = [];
+        var groupedKeys = {};
+        CAT_GROUP_DEF.forEach(function (g) {
+            var keys = g.keys.filter(function (k) { return CAT_KEYS.indexOf(k) !== -1; });
+            if (!keys.length) return;
+            catGroups.push({ label: g.label, keys: keys });
+            keys.forEach(function (k) { groupedKeys[k] = true; });
+        });
+        var restKeys = CAT_KEYS.filter(function (k) { return !groupedKeys[k]; });
+        if (restKeys.length) catGroups.push({ label: '其他', keys: restKeys });
+        %>
+        <div class="settings-mobile-picker">
+                <label for="settings-category">设置分类</label>
+                <select class="work-field" id="settings-category">
+                    <% catGroups.forEach(function (group) { %>
+                    <optgroup label="<%= group.label %>">
+                        <% group.keys.forEach(function (catKey) { %>
+                        <option value="<%= catKey %>"<%= (ACTIVE_CAT || CAT_KEYS[0]) === catKey ? ' selected' : '' %>><%= categories[catKey].label %></option>
+                        <% }) %>
+                    </optgroup>
+                    <% }) %>
+                </select>
+            </div>
+            <div class="settings-layout">
+                <nav class="settings-tabs" id="settings-cat-tabs" aria-label="设置分类">
+                    <% catGroups.forEach(function (group) { %>
+                    <div class="settings-group">
+                        <div class="settings-group-title"><%= group.label %></div>
+                        <% group.keys.forEach(function (catKey) {
+                            var cat = categories[catKey];
+                            var isActive = ACTIVE_CAT ? (catKey === ACTIVE_CAT) : (catKey === CAT_KEYS[0]);
+                        %>
+                        <button type="button" class="settings-tab<%= isActive ? ' active' : '' %><%= catKey === 'notify' ? ' is-summary' : '' %>" data-cat-tab="<%= catKey %>">
+                            <%= cat.label %>
+                        </button>
+                        <% }) %>
+                    </div>
+                    <% }) %>
+                </nav>
+
+                <div class="settings-panels">
+                    <form id="system-settings-form" novalidate data-pn-guard>
+                    <% Object.keys(categories).forEach(function (catKey, idx) {
+                        if (catKey === 'notify') return;
+                        var cat = categories[catKey];
+                        var values = (settings && settings[catKey]) || {};
+                        var panelActive = ACTIVE_CAT ? (catKey === ACTIVE_CAT) : (idx === 0);
+                    %>
+                    <section class="settings-panel<%= panelActive ? ' active' : '' %>" data-category="<%= catKey %>">
+                        <div class="settings-card">
+                            <h3><%= cat.label %></h3>
+                            <% if (cat.description) { %><p class="cat-desc"><%= cat.description %></p><% } %>
+
+                            <% if (cat.special === 'marker_categories') { %>
+                            <div class="field">
+                                <p class="sec-desc">
+                                    这里维护 RTLS 地图上可选的标记分类。分类标识用于数据关联，创建后不再修改；分类被标记使用时不能删除，可取消「启用」隐藏。
+                                </p>
+                                <div class="nav-editor-toolbar">
+                                    <button type="button" id="btn-cat-add">新增分类</button>
+                                    <button type="button" id="btn-cat-reload">重新读取</button>
+                                    <span id="cat-msg" class="settings-msg" role="status"></span>
+                                </div>
+                                <div id="map-categories-editor"></div>
+                            </div>
+                            <% } else if (cat.fields) {
+                                Object.keys(cat.fields).forEach(function (fieldKey) {
+                                    var field = cat.fields[fieldKey];
+                                    var val = values[fieldKey] != null ? values[fieldKey] : field.default;
+                                    if (field.type === 'nav_items') {
+                            %>
+                            <div class="field">
+                                <label>工作台入口</label>
+                                <div class="nav-editor-toolbar">
+                                    <button type="button" id="btn-nav-group-add">添加分组</button>
+                                    <button type="button" id="btn-nav-reset">恢复默认导航</button>
+                                    <span id="nav-editor-msg" class="settings-msg" role="status"></span>
+                                </div>
+                                <p class="sec-desc">
+                                    按「现场工作」「物资与表单」「管理」等分组维护工作台入口。分组名称可直接修改，也可新增或删除分组；
+                                    卡片可以拖动排序，或拖到其他分组。成员看不到任何入口的分组会自动隐藏。改完需点击页面底部「保存设置」才会生效。
+                                </p>
+                                <div id="nav-groups-editor" class="nav-groups"></div>
+                                <textarea
+                                    id="f-nav-nav_items"
+                                    data-cat="nav"
+                                    data-key="nav_items"
+                                    hidden
+                                ><%= val %></textarea>
+                            </div>
+                            <% } else if (field.type === 'toggle') {
+                                var opts = field.options || [
+                                    { value: '1', label: '打开' },
+                                    { value: '0', label: '关闭' }
+                                ];
+                            %>
+                            <div class="field">
+                                <label for="f-<%= catKey %>-<%= fieldKey %>"><%= field.label %></label>
+                                <select
+                                    id="f-<%= catKey %>-<%= fieldKey %>"
+                                    data-cat="<%= catKey %>"
+                                    data-key="<%= fieldKey %>"
+                                >
+                                    <% opts.forEach(function (opt) { %>
+                                    <option value="<%= opt.value %>"<%= String(val) === String(opt.value) ? ' selected' : '' %>><%= opt.label %></option>
+                                    <% }) %>
+                                </select>
+                            </div>
+                            <% } else { %>
+                            <div class="field">
+                                <label for="f-<%= catKey %>-<%= fieldKey %>"><%= field.label %></label>
+                                <input
+                                    type="<%= field.type === 'url' ? 'url' : (field.type === 'number' ? 'number' : 'text') %>"
+                                    id="f-<%= catKey %>-<%= fieldKey %>"
+                                    name="<%= catKey %>.<%= fieldKey %>"
+                                    data-cat="<%= catKey %>"
+                                    data-key="<%= fieldKey %>"
+                                    value="<%= val %>"
+                                    placeholder="<%= field.placeholder || '' %>"
+                                    <% if (field.type === 'number') { %>min="<%= field.min != null ? field.min : 1 %>" max="<%= field.max != null ? field.max : 1440 %>" step="1"<% } %>
+                                    <% if (!field.optional) { %>required<% } %>
+                                >
+                                <% if (fieldKey === 'id_card_scan_base') { %>
+                                <p class="settings-hint">打印在证件上的扫码入口，所有证件共用。须以 <code>http://</code> 或 <code>https://</code> 开头，不能填 127.0.0.1。</p>
+                                <% } %>
+                                <% if (fieldKey === 'id_card_found_url') { %>
+                                <p class="settings-hint">链接里写 <code>{no}</code> 会替换成当前证件号。</p>
+                                <% } %>
+                            </div>
+                            <% } %>
+                            <% }); } %>
+
+                            <% if (catKey === 'pwa') { %>
+                            <div class="field">
+                                <label>应用图标</label>
+                                <div class="pwa-icon-row">
+                                    <img id="pwa-icon-preview" src="/platform/pwa/icon-192.png" alt="当前图标">
+                                    <div class="pwa-icon-side">
+                                        <p class="pwa-icon-hint">
+                                            上传一张 512×512 的 PNG 或 JPG，系统会自动生成各尺寸，无需自己切图。<br>
+                                            需 HTTPS 访问才生效。
+                                        </p>
+                                        <input type="file" id="pwa-icon-file" accept="image/png,image/jpeg">
+                                        <div class="pwa-icon-actions">
+                                            <button type="button" id="btn-pwa-icon-upload">上传并生成各尺寸</button>
+                                            <span id="pwa-icon-msg" class="settings-msg"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <% } %>
+
+                            <% if (cat.sections) {
+                                var secKeys = Object.keys(cat.sections);
+                            %>
+                            <div class="subtabs" data-subtabs-for="<%= catKey %>">
+                                <% secKeys.forEach(function (secKey, sidx) {
+                                    var section = cat.sections[secKey];
+                                %>
+                                <button type="button" class="subtab<%= sidx === 0 ? ' active' : '' %>" data-section-tab="<%= secKey %>"><%= section.label %></button>
+                                <% }) %>
+                            </div>
+                            <% secKeys.forEach(function (secKey, sidx) {
+                                var section = cat.sections[secKey];
+                            %>
+                            <div class="settings-section<%= sidx === 0 ? ' active' : '' %>" data-section="<%= secKey %>">
+                                <h4><%= section.label %></h4>
+                                <% if (section.description) { %><p class="sec-desc"><%= section.description %></p><% } %>
+
+                                <% if (section.groups) {
+                                    Object.keys(section.groups).forEach(function (groupKey) {
+                                        var group = section.groups[groupKey];
+                                        var fieldKeys = Object.keys(group.fields || {});
+                                        var levels = [
+                                            { id: 'high', label: '高优先级' },
+                                            { id: 'mid', label: '中优先级' },
+                                            { id: 'low', label: '低优先级' }
+                                        ];
+                                %>
+                                <div class="sla-group">
+                                    <h5><%= group.label %></h5>
+                                    <div class="sla-rows">
+                                        <% levels.forEach(function (lv) {
+                                            var warnKey = fieldKeys.find(function (k) { return k.indexOf('_' + lv.id + '_warn') !== -1; });
+                                            var timeoutKey = fieldKeys.find(function (k) { return k.indexOf('_' + lv.id + '_timeout') !== -1; });
+                                            var repeatKey = fieldKeys.find(function (k) { return k.indexOf('_' + lv.id + '_repeat') !== -1; });
+                                            if (!warnKey || !timeoutKey) return;
+                                            var warnField = group.fields[warnKey];
+                                            var timeoutField = group.fields[timeoutKey];
+                                            var repeatField = repeatKey ? group.fields[repeatKey] : null;
+                                            var warnVal = values[warnKey] != null ? values[warnKey] : warnField.default;
+                                            var timeoutVal = values[timeoutKey] != null ? values[timeoutKey] : timeoutField.default;
+                                            var repeatVal = repeatField
+                                                ? (values[repeatKey] != null ? values[repeatKey] : repeatField.default)
+                                                : '0';
+                                        %>
+                                        <div class="sla-row">
+                                            <div class="prio-label"><%= lv.label %></div>
+                                            <div class="field compact">
+                                                <label for="f-<%= catKey %>-<%= warnKey %>">预告</label>
+                                                <div class="field-with-unit">
+                                                    <input type="number" id="f-<%= catKey %>-<%= warnKey %>" data-cat="<%= catKey %>" data-key="<%= warnKey %>" value="<%= warnVal %>" min="<%= warnField.min != null ? warnField.min : 1 %>" max="<%= warnField.max != null ? warnField.max : 1440 %>" step="1" required>
+                                                    <span class="unit">分钟</span>
+                                                </div>
+                                            </div>
+                                            <div class="field compact">
+                                                <label for="f-<%= catKey %>-<%= timeoutKey %>">超时</label>
+                                                <div class="field-with-unit">
+                                                    <input type="number" id="f-<%= catKey %>-<%= timeoutKey %>" data-cat="<%= catKey %>" data-key="<%= timeoutKey %>" value="<%= timeoutVal %>" min="<%= timeoutField.min != null ? timeoutField.min : 1 %>" max="<%= timeoutField.max != null ? timeoutField.max : 1440 %>" step="1" required>
+                                                    <span class="unit">分钟</span>
+                                                </div>
+                                            </div>
+                                            <% if (repeatKey && repeatField) { %>
+                                            <div class="field compact">
+                                                <label for="f-<%= catKey %>-<%= repeatKey %>">超时后重复</label>
+                                                <div class="field-with-unit">
+                                                    <input type="number" id="f-<%= catKey %>-<%= repeatKey %>" data-cat="<%= catKey %>" data-key="<%= repeatKey %>" value="<%= repeatVal %>" min="<%= repeatField.min != null ? repeatField.min : 0 %>" max="<%= repeatField.max != null ? repeatField.max : 1440 %>" step="1" required title="0 = 超时只提醒一次">
+                                                    <span class="unit">分钟</span>
+                                                </div>
+                                            </div>
+                                            <% } %>
+                                        </div>
+                                        <% }) %>
+                                    </div>
+                                </div>
+                                <% }); } %>
+
+                                <% if (section.fields) {
+                                    Object.keys(section.fields).forEach(function (fieldKey) {
+                                        var field = section.fields[fieldKey];
+                                        var val = values[fieldKey] != null ? values[fieldKey] : field.default;
+                                %>
+                                <div class="field">
+                                    <label for="f-<%= catKey %>-<%= fieldKey %>"><%= field.label %></label>
+                                    <% if (field.type === 'toggle' || field.type === 'select') {
+                                        var opts = field.options || [
+                                            { value: '1', label: '打开' },
+                                            { value: '0', label: '关闭' }
+                                        ];
+                                    %>
+                                    <select id="f-<%= catKey %>-<%= fieldKey %>" data-cat="<%= catKey %>" data-key="<%= fieldKey %>">
+                                        <% opts.forEach(function (opt) { %>
+                                        <option value="<%= opt.value %>"<%= String(val) === String(opt.value) ? ' selected' : '' %>><%= opt.label %></option>
+                                        <% }) %>
+                                    </select>
+                                    <% if (fieldKey === 'rms_display_chart_scope_default') { %>
+                                    <p class="settings-hint">展示页统计图默认显示事件</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'rms_display_chart_rotate') { %>
+                                    <p class="settings-hint">打开后按间隔在「进行中 / 已完成 / 全部」之间轮换</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'rms_display_chart_skip_empty') { %>
+                                    <p class="settings-hint">开启后，自动轮换会跳过当前没有事件的统计表</p>
+                                    <% } %>
+                                    <% } else if (field.type === 'textarea') { %>
+                                    <textarea id="f-<%= catKey %>-<%= fieldKey %>" data-cat="<%= catKey %>" data-key="<%= fieldKey %>" rows="<%= field.rows || 5 %>" placeholder="<%= field.placeholder || '' %>"><%= val %></textarea>
+                                    <% if (fieldKey === 'agency_list') { %>
+                                    <p class="settings-hint">每行一个分区名称；保存后可在队员档案中选择。</p>
+                                    <% } %>
+                                    <% } else if (field.type === 'number') { %>
+                                    <div class="field-with-unit">
+                                        <input
+                                            type="number"
+                                            id="f-<%= catKey %>-<%= fieldKey %>"
+                                            data-cat="<%= catKey %>"
+                                            data-key="<%= fieldKey %>"
+                                            value="<%= val %>"
+                                            min="<%= field.min != null ? field.min : 1 %>"
+                                            max="<%= field.max != null ? field.max : 1440 %>"
+                                            step="1"
+                                            required
+                                        >
+                                        <% if (field.unit) { %><span class="unit"><%= field.unit %></span><% } %>
+                                    </div>
+                                    <% if (fieldKey === 'rms_display_chart_rotate_sec') { %>
+                                    <p class="settings-hint">仅在开启自动轮换时生效，建议 15～60 秒。</p>
+                                    <% } %>
+                                    <% } else { %>
+                                    <input
+                                        type="<%= field.type === 'url' ? 'url' : (field.type === 'password' ? 'password' : 'text') %>"
+                                        id="f-<%= catKey %>-<%= fieldKey %>"
+                                        data-cat="<%= catKey %>"
+                                        data-key="<%= fieldKey %>"
+                                        value="<%= val %>"
+                                        placeholder="<%= field.placeholder || '' %>"
+                                        <% if (fieldKey === 'rms_firstaid_form_url') { %>inputmode="url" autocomplete="off"<% } %>
+                                        <% if (field.type === 'password') { %>autocomplete="new-password" spellcheck="false"<% } %>
+                                        <% if (fieldKey === 'wecom_app_corp_id' || fieldKey === 'wecom_app_agent_id') { %>autocomplete="off" spellcheck="false"<% } %>
+                                        <% if (fieldKey === 'commander_user_ids') { %>readonly data-skip-submit="1"<% } %>
+                                    >
+                                    <% if (fieldKey === 'wecom_app_corp_id') { %>
+                                    <p class="settings-hint">企业微信后台 → 我的企业 → 企业信息 → 企业ID（CorpID）</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'wecom_app_agent_id') { %>
+                                    <p class="settings-hint">企业微信后台 → 应用管理 → 自建 → 应用 → AgentId（数字）</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'wecom_app_secret') { %>
+                                    <p class="settings-hint">企业微信后台 → 应用管理 → 自建 → 应用 → Secret（保存后仅管理员可见）</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'wecom_webhook_url') { %>
+                                    <p class="settings-hint">已停用：系统不读取此值，仅历史留档；确认无依赖后再由管理员清空</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'wecom_api_base') { %>
+                                    <p class="settings-hint">留空＝直连 qyapi.weixin.qq.com；填云服务器反代地址后，企业微信看到的出口 IP 是云服务器固定 IP（需把该 IP 加入「企业可信IP」）</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'wecom_api_key') { %>
+                                    <p class="settings-hint">可选：填写后请求带 X-Proxy-Key 头，供反代校验来源（仅管理员可见）</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'commander_user_ids') { %>
+                                    <p class="settings-hint">仅作本次指挥官标记展示，不参与通知投递；请在调度台「指挥官」中勾选，或在「通知」页配置通知规则。</p>
+                                    <% } %>
+                                    <% if (fieldKey === 'rms_firstaid_form_url') { %>
+                                    <p class="settings-hint">成员终端「急救表单」按钮跳转地址</p>
+                                    <% } %>
+                                    <% } %>
+                                </div>
+                                <% }); } %>
+                                <% if (catKey === 'device_access' && secKey === 'rs232') { %>
+                                <div class="field">
+                                    <label>运行平台与串口扫描</label>
+                                    <div class="nav-editor-toolbar">
+                                        <button type="button" id="btn-serial-scan">扫描串口</button>
+                                        <span id="serial-platform-info" class="settings-msg" role="status"></span>
+                                    </div>
+                                    <p class="settings-hint" id="serial-permission-hint" hidden></p>
+                                    <div id="serial-ports-box"></div>
+                                </div>
+                                <div class="field">
+                                    <label>串口连接状态</label>
+                                    <div class="nav-editor-toolbar">
+                                        <button type="button" id="btn-serial-status-refresh">刷新状态</button>
+                                        <span id="serial-status-msg" class="settings-msg" role="status"></span>
+                                    </div>
+                                    <div id="serial-connections-box"></div>
+                                </div>
+                                <% } %>
+                                <% if (catKey === 'device_access' && secKey === 'gb28181') { %>
+                                <div class="field">
+                                    <label>GB28181 服务状态</label>
+                                    <div class="nav-editor-toolbar">
+                                        <button type="button" id="btn-gb-status-refresh">刷新状态</button>
+                                        <span id="gb-status-msg" class="settings-msg" role="status"></span>
+                                    </div>
+                                    <div id="gb-status-box"></div>
+                                </div>
+                                <% } %>
+                                <% if (catKey === 'device_access' && secKey === 'mqtt') { %>
+                                <div class="field">
+                                    <label>MQTT 服务状态</label>
+                                    <div class="nav-editor-toolbar">
+                                        <button type="button" id="btn-access-status-refresh">刷新状态</button>
+                                        <% if (typeof canManageSettings === 'undefined' || canManageSettings) { %>
+                                        <button type="button" id="btn-mqtt-reconnect">重新连接 MQTT</button>
+                                        <% } %>
+                                        <span id="access-status-msg" class="settings-msg" role="status"></span>
+                                    </div>
+                                    <div id="access-status-box"></div>
+                                </div>
+                                <div class="field">
+                                    <label>MQTT 连接测试</label>
+                                    <div class="nav-editor-toolbar">
+                                        <% if (typeof canManageSettings === 'undefined' || canManageSettings) { %>
+                                        <button type="button" id="btn-mqtt-test">测试当前参数连接</button>
+                                        <% } %>
+                                        <span id="mqtt-test-msg" class="settings-msg" role="status"></span>
+                                    </div>
+                                </div>
+                                <% } %>
+                                <% if (catKey === 'device_access' && secKey === 'alarm_rules') { %>
+                                <div id="device-alarm-rules-panel" class="alarm-rules-panel">
+                                    <% if (typeof canManageDeviceAlarms === 'undefined' || canManageDeviceAlarms) { %>
+                                    <div class="field-grid">
+                                        <div class="field">
+                                            <label for="rule-branch">分局</label>
+                                            <select id="rule-branch"><option value="0">全局默认</option></select>
+                                        </div>
+                                        <div class="field" id="rule-site-field" hidden>
+                                            <label for="rule-site">站点</label>
+                                            <select id="rule-site"><option value="0">不限</option></select>
+                                        </div>
+                                        <div class="field" id="rule-agency-field" hidden>
+                                            <label for="rule-agency">单位</label>
+                                            <select id="rule-agency"><option value="0">不限</option></select>
+                                        </div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="rule-device-no">设备编号（留空为组织规则）</label>
+                                        <input id="rule-device-no" maxlength="100" placeholder="仅覆盖单台设备">
+                                    </div>
+                                    <div class="field-grid">
+                                        <div class="field">
+                                            <label for="rule-battery">低电量阈值（%）</label>
+                                            <input id="rule-battery" type="number" step="0.1" min="0" max="100">
+                                        </div>
+                                        <div class="field">
+                                            <label for="rule-accuracy">定位精度上限（m）</label>
+                                            <input id="rule-accuracy" type="number" step="0.1" min="1">
+                                        </div>
+                                        <div class="field">
+                                            <label for="rule-heartbeat">心跳周期（秒）</label>
+                                            <input id="rule-heartbeat" type="number" step="1" min="1">
+                                        </div>
+                                        <div class="field">
+                                            <label for="rule-tolerance">离线容忍（秒）</label>
+                                            <input id="rule-tolerance" type="number" step="1" min="0">
+                                        </div>
+                                        <div class="field">
+                                            <label for="rule-position-timeout">定位超时（秒）</label>
+                                            <input id="rule-position-timeout" type="number" step="1" min="1">
+                                        </div>
+                                    </div>
+                                    <p class="settings-msg" id="alarm-rules-msg" role="status"></p>
+                                    <div class="alarm-rules-actions">
+                                        <button type="button" class="danger" id="btn-alarm-rules-delete" hidden>删除此规则</button>
+                                        <button type="button" class="primary" id="btn-alarm-rules-save">保存</button>
+                                    </div>
+                                    <% } else { %>
+                                    <p class="settings-hint">当前账号无设备管理权限，无法查看告警规则。</p>
+                                    <% } %>
+                                </div>
+                                <% } %>
+                            </div>
+                            <% }) %>
+                            <% } %>
+                        </div>
+                    </section>
+                    <% }) %>
+                    <div class="settings-actions">
+                        <% if (typeof canManageSettings === 'undefined' || canManageSettings) { %>
+                        <button type="submit" class="btn-save">保存设置</button>
+                        <% } else { %>
+                        <span class="settings-msg" role="status">当前账号只有查看权限，保存需「修改系统设置」权限。</span>
+                        <% } %>
+                        <span id="settings-msg" class="settings-msg" role="status"></span>
+                    </div>
+                    </form>
+                    <%- include('partials/notify_admin_panel') %>
+                </div>
+            </div>
+        </div>
+    <div id="reauthModal" class="work-modal" style="display:none;">
+        <div class="work-modal-box" role="dialog" aria-modal="true" aria-labelledby="reauth-title">
+            <h3 class="work-modal-title" id="reauth-title">二次授权</h3>
+            <div class="work-modal-body work-form">
+                <p id="reauthHint" class="work-hint"></p>
+                <label for="reauthPass">当前账号密码</label>
+                <input type="password" id="reauthPass" class="work-field" autocomplete="current-password">
+                <div id="reauthTotpWrap" style="display:none;">
+                    <label for="reauthTotp">动态验证码</label>
+                    <input type="text" id="reauthTotp" class="work-field" inputmode="numeric" maxlength="8" autocomplete="one-time-code">
+                </div>
+                <p id="reauthErr" class="work-message is-error" style="display:none;"></p>
+            </div>
+            <div class="work-modal-foot">
+                <button type="button" id="reauthCancel" class="work-button">取消</button>
+                <button type="button" id="reauthOk" class="work-button primary">确认</button>
+            </div>
+        </div>
+    </div>
+</main>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var form = document.getElementById('system-settings-form');
+    var msg = document.getElementById('settings-msg');
+    var NAV_GROUPS = <%- JSON.stringify(navGroups || []).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') %>;
+    var FACTORY_NAV_GROUPS = <%- JSON.stringify(defaultNavGroups || []).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') %>;
+
+    function esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function readNavGroups() {
+        var box = document.getElementById('nav-groups-editor');
+        var groups = [];
+        if (!box) return groups;
+        box.querySelectorAll('.nav-group').forEach(function (groupEl, gi) {
+            var labelEl = groupEl.querySelector('[data-gf="label"]');
+            var group = {
+                id: groupEl.getAttribute('data-gid') || ('group_' + (gi + 1)),
+                label: String((labelEl && labelEl.value) || '').trim(),
+                items: []
+            };
+            groupEl.querySelectorAll('.nav-item-card').forEach(function (card, idx) {
+                var id = (card.querySelector('[data-f="id"]') || {}).value || ('item_' + (idx + 1));
+                var locked = id === 'system_settings' || card.getAttribute('data-locked') === '1';
+                group.items.push({
+                    id: id,
+                    title: (card.querySelector('[data-f="title"]') || {}).value || '',
+                    href: (card.querySelector('[data-f="href"]') || {}).value || '',
+                    target: (card.querySelector('[data-f="target"]') || {}).value || '_self',
+                    accent: (card.querySelector('[data-f="accent"]') || {}).value || '',
+                    admin_only: locked,
+                    enabled: locked ? true : !!(card.querySelector('[data-f="enabled"]') || {}).checked
+                });
+            });
+            groups.push(group);
+        });
+        return groups;
+    }
+
+    function syncNavHidden() {
+        var el = document.getElementById('f-nav-nav_items');
+        if (!el) return;
+        el.value = JSON.stringify(readNavGroups());
+    }
+
+    function navTip(text, isErr) {
+        var tip = document.getElementById('nav-editor-msg');
+        if (!tip) return;
+        tip.textContent = text || '';
+        tip.className = 'settings-msg' + (isErr ? ' err' : '');
+    }
+
+    function navCardHtml(item, group, idx, total, groups) {
+        var locked = item.id === 'system_settings';
+        var moveOpts = (groups || []).map(function (g) {
+            return '<option value="' + esc(g.id) + '"' + (g.id === group.id ? ' selected' : '') + '>' + esc(g.label || g.id) + '</option>';
+        }).join('');
+        return '<div class="nav-item-card" data-idx="' + idx + '"' + (locked ? ' data-locked="1"' : '') + '>' +
+            '<div class="nav-item-hd" draggable="true" title="按住拖动，调整顺序或换分组">' +
+                '<span class="idx">⣿ 卡片 #' + (idx + 1) + (locked ? ' 系统' : '') + '</span>' +
+                '<div class="nav-item-actions">' +
+                    '<button type="button" data-act="up"' + (idx === 0 ? ' disabled title="已经是第一张"' : '') + '>上移</button>' +
+                    '<button type="button" data-act="down"' + (idx === total - 1 ? ' disabled title="已经是最后一张"' : '') + '>下移</button>' +
+                    '<button type="button" data-act="dup">复制</button>' +
+                    (locked ? '' : '<button type="button" class="danger" data-act="del">删除</button>') +
+                '</div>' +
+            '</div>' +
+            '<div class="nav-grid-fields">' +
+                '<div class="field compact"><label>名称</label><input data-f="title" value="' + esc(item.title) + '" maxlength="80" required></div>' +
+            '</div>' +
+            '<div class="nav-grid-fields-2">' +
+                '<div class="field compact"><label>跳转地址</label><input data-f="href" value="' + esc(item.href) + '" maxlength="500" required></div>' +
+                '<div class="field compact"><label>打开方式</label><select data-f="target"><option value="_self"' + (item.target === '_blank' ? '' : ' selected') + '>当前窗口</option><option value="_blank"' + (item.target === '_blank' ? ' selected' : '') + '>新窗口</option></select></div>' +
+                '<div class="field compact"><label>强调色（可选）</label><input data-f="accent" value="' + esc(item.accent || '') + '" placeholder="#28a745"></div>' +
+            '</div>' +
+            '<input type="hidden" data-f="id" value="' + esc(item.id || ('item_' + (idx + 1))) + '">' +
+            '<div class="nav-checks">' +
+                '<label><input type="checkbox" data-f="enabled"' + (item.enabled === false && !locked ? '' : ' checked') + (locked ? ' disabled' : '') + '> 启用</label>' +
+                '<label class="nav-move">移动到分组<select data-move-group>' + moveOpts + '</select></label>' +
+            '</div>' +
+        '</div>';
+    }
+
+    function renderNavGroups(groups) {
+        var box = document.getElementById('nav-groups-editor');
+        if (!box) return;
+        if (!groups || !groups.length) groups = JSON.parse(JSON.stringify(FACTORY_NAV_GROUPS || []));
+        box.innerHTML = groups.map(function (group) {
+            var items = group.items || [];
+            var cards = items.map(function (item, idx) {
+                return navCardHtml(item, group, idx, items.length, groups);
+            }).join('');
+            return '<section class="nav-group" data-gid="' + esc(group.id) + '">' +
+                '<header class="nav-group-hd">' +
+                    '<input class="work-field nav-group-label" data-gf="label" value="' + esc(group.label) + '" maxlength="40" placeholder="分组名称">' +
+                    '<span class="nav-group-count">' + items.length + ' 个入口</span>' +
+                    '<div class="nav-item-actions">' +
+                        '<button type="button" data-gact="add-item">添加卡片</button>' +
+                        '<button type="button" class="danger" data-gact="del-group">删除分组</button>' +
+                    '</div>' +
+                '</header>' +
+                '<div class="nav-group-body" data-drop="' + esc(group.id) + '">' +
+                    (cards || '<div class="nav-group-empty">该分组暂无入口，可从其他分组拖动卡片过来</div>') +
+                '</div>' +
+            '</section>';
+        }).join('');
+        syncNavHidden();
+    }
+
+    function moveNavItem(fromId, itemId, toId, insertAt) {
+        var groups = readNavGroups();
+        var from = null;
+        var to = null;
+        groups.forEach(function (g) {
+            if (g.id === fromId) from = g;
+            if (g.id === toId) to = g;
+        });
+        if (!from || !to) return;
+        var idx = -1;
+        from.items.forEach(function (it, i) { if (it.id === itemId) idx = i; });
+        if (idx < 0) return;
+        var item = from.items.splice(idx, 1)[0];
+        var at = typeof insertAt === 'number' && insertAt >= 0 ? Math.min(insertAt, to.items.length) : to.items.length;
+        to.items.splice(at, 0, item);
+        renderNavGroups(groups);
+    }
+
+    var navDrag = null;
+
+    function bindNavEditor() {
+        var box = document.getElementById('nav-groups-editor');
+        if (!box || box._bound) return;
+        box._bound = true;
+
+        box.addEventListener('dragstart', function (e) {
+            var handle = e.target.closest ? e.target.closest('.nav-item-hd') : null;
+            if (!handle) return;
+            var card = handle.closest('.nav-item-card');
+            var groupEl = card && card.closest('.nav-group');
+            if (!card || !groupEl) return;
+            var cards = Array.prototype.slice.call(groupEl.querySelectorAll('.nav-item-card'));
+            navDrag = {
+                gid: groupEl.getAttribute('data-gid'),
+                id: (card.querySelector('[data-f="id"]') || {}).value,
+                domIndex: cards.indexOf(card)
+            };
+            card.classList.add('is-dragging');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                try { e.dataTransfer.setData('text/plain', String(navDrag.id)); } catch (_) { /* 旧浏览器忽略 */ }
+            }
+        });
+
+        box.addEventListener('dragend', function () {
+            navDrag = null;
+            box.querySelectorAll('.nav-item-card.is-dragging').forEach(function (el) { el.classList.remove('is-dragging'); });
+            box.querySelectorAll('.nav-group-body.is-drop').forEach(function (el) { el.classList.remove('is-drop'); });
+        });
+
+        box.addEventListener('dragover', function (e) {
+            if (!navDrag) return;
+            var body = e.target.closest ? e.target.closest('.nav-group-body') : null;
+            if (!body) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            body.classList.add('is-drop');
+        });
+
+        box.addEventListener('dragleave', function (e) {
+            var body = e.target.closest ? e.target.closest('.nav-group-body') : null;
+            if (!body) return;
+            if (e.relatedTarget && body.contains(e.relatedTarget)) return;
+            body.classList.remove('is-drop');
+        });
+
+        box.addEventListener('drop', function (e) {
+            if (!navDrag) return;
+            var body = e.target.closest ? e.target.closest('.nav-group-body') : null;
+            if (!body) return;
+            e.preventDefault();
+            body.classList.remove('is-drop');
+            var toId = body.getAttribute('data-drop');
+            var cards = Array.prototype.slice.call(body.querySelectorAll('.nav-item-card'));
+            var insertAt = cards.length;
+            for (var i = 0; i < cards.length; i++) {
+                var rect = cards[i].getBoundingClientRect();
+                if (e.clientY < rect.top + rect.height / 2) { insertAt = i; break; }
+            }
+            var sameGroup = navDrag.gid === toId;
+            if (sameGroup && insertAt > navDrag.domIndex) insertAt -= 1;
+            var gid = navDrag.gid;
+            var itemId = navDrag.id;
+            navDrag = null;
+            moveNavItem(gid, itemId, toId, insertAt);
+            navTip('已调整顺序，点击底部「保存设置」后生效');
+        });
+
+        box.addEventListener('click', async function (e) {
+            var gact = e.target.closest ? e.target.closest('[data-gact]') : null;
+            if (gact) {
+                var groupEl = gact.closest('.nav-group');
+                var groups = readNavGroups();
+                var group = null;
+                groups.forEach(function (g) { if (g.id === groupEl.getAttribute('data-gid')) group = g; });
+                if (!group) return;
+                var act = gact.getAttribute('data-gact');
+                if (act === 'add-item') {
+                    group.items.push({
+                        id: 'item_' + Date.now(),
+                        title: '新模块',
+                        href: '/',
+                        target: '_self',
+                        admin_only: false,
+                        enabled: true,
+                        accent: ''
+                    });
+                    renderNavGroups(groups);
+                    navTip('已添加卡片，点击底部「保存设置」后生效');
+                } else if (act === 'del-group') {
+                    if (groups.length <= 1) { navTip('至少保留一个分组', true); return; }
+                    var okDel = await UI.confirm({
+                        title: '删除分组',
+                        message: '删除分组「' + (group.label || group.id) + '」及其中的 ' + group.items.length + ' 张卡片？',
+                        confirmText: '删除',
+                        danger: true
+                    });
+                    if (!okDel) return;
+                    renderNavGroups(groups.filter(function (g) { return g.id !== groupEl.getAttribute('data-gid'); }));
+                    navTip('已删除分组，点击底部「保存设置」后生效');
+                }
+                return;
+            }
+
+            var btn = e.target.closest ? e.target.closest('[data-act]') : null;
+            if (!btn) return;
+            var card = btn.closest('.nav-item-card');
+            var cardGroupEl = card.closest('.nav-group');
+            var list = readNavGroups();
+            var current = null;
+            list.forEach(function (g) { if (g.id === cardGroupEl.getAttribute('data-gid')) current = g; });
+            if (!current) return;
+            var idx = Array.prototype.indexOf.call(cardGroupEl.querySelectorAll('.nav-item-card'), card);
+            var action = btn.getAttribute('data-act');
+            var movingId = current.items[idx] ? current.items[idx].id : null;
+            if (action === 'up' && idx > 0) {
+                var t = current.items[idx - 1];
+                current.items[idx - 1] = current.items[idx];
+                current.items[idx] = t;
+            } else if (action === 'down' && idx < current.items.length - 1) {
+                var t2 = current.items[idx + 1];
+                current.items[idx + 1] = current.items[idx];
+                current.items[idx] = t2;
+            } else if (action === 'dup') {
+                var copy = Object.assign({}, current.items[idx], { id: (current.items[idx].id || 'item') + '_copy_' + Date.now() });
+                current.items.splice(idx + 1, 0, copy);
+            } else if (action === 'del') {
+                if (current.items[idx] && current.items[idx].id === 'system_settings') return;
+                var okDelCard = await UI.confirm({ title: '删除导航卡片', message: '删除该导航卡片？', confirmText: '删除', danger: true });
+                if (!okDelCard) return;
+                current.items.splice(idx, 1);
+            } else {
+                return;
+            }
+            renderNavGroups(list);
+            navTip(action === 'del' ? '已删除该卡片，点击底部「保存设置」后生效'
+                : (action === 'dup' ? '已复制卡片，点击底部「保存设置」后生效'
+                    : '顺序已调整，点击底部「保存设置」后生效'));
+            if (movingId && action !== 'del') {
+                var cards = box.querySelectorAll('.nav-item-card');
+                for (var ci = 0; ci < cards.length; ci++) {
+                    var hid = cards[ci].querySelector('[data-f="id"]');
+                    if (!hid || hid.value !== movingId) continue;
+                    (function (el) {
+                        el.classList.add('is-moved');
+                        if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+                        setTimeout(function () { el.classList.remove('is-moved'); }, 900);
+                    })(cards[ci]);
+                    break;
+                }
+            }
+        });
+
+        box.addEventListener('change', function (e) {
+            var sel = e.target.closest ? e.target.closest('[data-move-group]') : null;
+            if (sel) {
+                var card = sel.closest('.nav-item-card');
+                var fromEl = card.closest('.nav-group');
+                var itemId = (card.querySelector('[data-f="id"]') || {}).value;
+                var fromId = fromEl.getAttribute('data-gid');
+                var toId = sel.value;
+                if (fromId && toId && fromId !== toId) {
+                    moveNavItem(fromId, itemId, toId, -1);
+                    navTip('已移动到「' + sel.options[sel.selectedIndex].text + '」，点击底部「保存设置」后生效');
+                    return;
+                }
+            }
+            syncNavHidden();
+        });
+
+        box.addEventListener('input', syncNavHidden);
+    }
+
+    var addGroupBtn = document.getElementById('btn-nav-group-add');
+    if (addGroupBtn) {
+        addGroupBtn.addEventListener('click', function () {
+            var groups = readNavGroups();
+            groups.push({ id: 'group_' + Date.now(), label: '新分组', items: [] });
+            renderNavGroups(groups);
+            navTip('已添加分组，点击底部「保存设置」后生效');
+        });
+    }
+    var resetBtn = document.getElementById('btn-nav-reset');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', async function () {
+            if (!(await UI.confirm({ title: '恢复默认导航', message: '恢复为默认导航分组和卡片？未保存的修改会丢失。', confirmText: '恢复默认' }))) return;
+            renderNavGroups(JSON.parse(JSON.stringify(FACTORY_NAV_GROUPS || [])));
+        });
+    }
+
+    var categorySelect = document.getElementById('settings-category');
+    function selectCategory(key) {
+        categorySelect.value = key;
+        document.querySelectorAll('[data-cat-tab]').forEach(function (el) {
+            el.classList.toggle('active', el.getAttribute('data-cat-tab') === key);
+        });
+        document.querySelectorAll('.settings-panel').forEach(function (panel) {
+            panel.classList.toggle('active', panel.getAttribute('data-category') === key);
+        });
+        syncSettingsActions(key);
+    }
+    document.getElementById('settings-cat-tabs').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-cat-tab]');
+        if (btn) selectCategory(btn.getAttribute('data-cat-tab'));
+    });
+    categorySelect.addEventListener('change', function () { selectCategory(categorySelect.value); });
+
+    // 「角色权限」「地图标记」「通知」是独立表单，隐藏底部的系统设置保存栏
+    function syncSettingsActions(key) {
+        var hidden = key === 'permissions' || key === 'map' || key === 'notify';
+        var bar = document.querySelector('.settings-actions');
+        if (bar) bar.style.display = hidden ? 'none' : '';
+    }
+    (function () {
+        var activeTab = document.querySelector('[data-cat-tab].active');
+        if (activeTab) syncSettingsActions(activeTab.getAttribute('data-cat-tab'));
+    })();
+
+    document.querySelectorAll('[data-subtabs-for]').forEach(function (bar) {
+        bar.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-section-tab]');
+            if (!btn) return;
+            var panel = bar.closest('.settings-panel');
+            if (!panel) return;
+            var key = btn.getAttribute('data-section-tab');
+            bar.querySelectorAll('[data-section-tab]').forEach(function (el) {
+                el.classList.toggle('active', el === btn);
+            });
+            panel.querySelectorAll('.settings-section').forEach(function (sec) {
+                sec.classList.toggle('active', sec.getAttribute('data-section') === key);
+            });
+        });
+    });
+
+    bindNavEditor();
+    renderNavGroups(NAV_GROUPS && NAV_GROUPS.length ? NAV_GROUPS : FACTORY_NAV_GROUPS);
+
+    /* ---------------- 地图标记分类（RTLS 接口） ---------------- */
+    var CAT_ICONS = ['pin', 'aed', 'kit', 'medical', 'alarm', 'fire', 'exit', 'stairs',
+        'elevator', 'flag', 'danger', 'command', 'water', 'hospital', 'vehicle', 'info'];
+
+    function catMsg(text, isErr) {
+        var el = document.getElementById('cat-msg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'settings-msg' + (isErr ? ' err' : '');
+    }
+
+    function catIconOptions(selected) {
+        return CAT_ICONS.map(function (k) {
+            return '<option value="' + k + '"' + (k === selected ? ' selected' : '') + '>' + k + '</option>';
+        }).join('');
+    }
+
+    function catCellInputs(row, isNew) {
+        var keyCell = isNew
+            ? '<input type="text" data-f="key" placeholder="如 aid_station" maxlength="32">'
+            : '<code>' + esc(row.key) + '</code>';
+        return '<td>' + keyCell + '</td>' +
+            '<td><input type="text" data-f="label" value="' + esc(row.label) + '" maxlength="64"></td>' +
+            '<td><select data-f="icon">' + catIconOptions(row.icon) + '</select></td>' +
+            '<td><input type="color" data-f="color" value="' + esc(row.color || '#0056b3') + '"></td>' +
+            '<td><input type="number" data-f="sort_order" value="' + (row.sort_order || 0) + '" min="0" max="9999" style="max-width:90px;"></td>' +
+            '<td class="c"><input type="checkbox" data-f="enabled"' + (row.enabled === false ? '' : ' checked') + '></td>';
+    }
+
+    function renderCategories(items) {
+        var box = document.getElementById('map-categories-editor');
+        if (!box) return;
+        if (!items || !items.length) {
+            box.innerHTML = '<p style="margin:0;font-size:13px;color:#94a3b8;">暂无分类，点击「新增分类」创建。</p>';
+            return;
+        }
+        var html = '<div class="table-responsive"><table class="perm-table cat-table"><thead><tr>' +
+            '<th>分类标识</th><th>名称</th><th>图标</th><th>颜色</th><th>排序</th>' +
+            '<th class="c">启用</th><th class="c">操作</th></tr></thead><tbody>';
+        items.forEach(function (item) {
+            html += '<tr data-key="' + esc(item.key) + '">' + catCellInputs(item, false) +
+                '<td class="c">' +
+                    '<button type="button" data-act="save">保存</button>' +
+                    '<button type="button" class="danger" data-act="del">删除</button>' +
+                '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+        box.innerHTML = html;
+    }
+
+    function readCategoryRow(tr, isNew) {
+        var get = function (name) {
+            var el = tr.querySelector('[data-f="' + name + '"]');
+            return el ? el.value : '';
+        };
+        return {
+            key: isNew ? String(get('key')).trim().toLowerCase() : tr.getAttribute('data-key'),
+            label: String(get('label')).trim(),
+            icon: get('icon') || 'pin',
+            color: get('color') || '#0056b3',
+            sort_order: get('sort_order') || 0,
+            enabled: (tr.querySelector('[data-f="enabled"]') || {}).checked ? 1 : 0
+        };
+    }
+
+    function submitCategory(method, url, payload, okText) {
+        catMsg('保存中…');
+        fetch(url, {
+            method: method,
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        }).then(function (r) {
+            return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+        }).then(function (res) {
+            if (!res.ok || !res.data.success) {
+                throw new Error((res.data && res.data.message) || '保存失败');
+            }
+            catMsg(okText || '已保存');
+            loadCategories();
+        }).catch(function (err) {
+            catMsg(err.message || '保存失败', true);
+        });
+    }
+
+    function addCategoryRow() {
+        var box = document.getElementById('map-categories-editor');
+        if (!box) return;
+        if (box.querySelector('[data-new="1"]')) return;
+        var tbody = box.querySelector('tbody');
+        if (!tbody) {
+            box.innerHTML = '<div class="table-responsive"><table class="perm-table cat-table"><thead><tr>' +
+                '<th>分类标识</th><th>名称</th><th>图标</th><th>颜色</th><th>排序</th>' +
+                '<th class="c">启用</th><th class="c">操作</th></tr></thead><tbody></tbody></table></div>';
+            tbody = box.querySelector('tbody');
+        }
+        var tr = document.createElement('tr');
+        tr.setAttribute('data-new', '1');
+        tr.innerHTML = catCellInputs({ label: '', icon: 'pin', color: '#0056b3', sort_order: 100, enabled: true }, true) +
+            '<td class="c">' +
+                '<button type="button" data-act="create">添加</button>' +
+                '<button type="button" data-act="cancel">取消</button>' +
+            '</td>';
+        tbody.insertBefore(tr, tbody.firstChild);
+        var keyInput = tr.querySelector('[data-f="key"]');
+        if (keyInput) keyInput.focus();
+    }
+
+    function loadCategories() {
+        var box = document.getElementById('map-categories-editor');
+        if (!box) return;
+        catMsg('读取中…');
+        fetch('/rtls/api/map/categories', { credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+            })
+            .then(function (res) {
+                if (!res.ok || !res.data.success) {
+                    throw new Error((res.data && res.data.message) || '读取分类失败');
+                }
+                var items = res.data.categories || [];
+                renderCategories(items);
+                catMsg('共 ' + items.length + ' 个分类');
+            })
+            .catch(function (err) {
+                catMsg(err.message || '读取分类失败', true);
+            });
+    }
+
+    (function bindCategoryEditor() {
+        var box = document.getElementById('map-categories-editor');
+        var addBtn = document.getElementById('btn-cat-add');
+        var reloadBtn = document.getElementById('btn-cat-reload');
+        if (!box || !addBtn) return;
+        addBtn.addEventListener('click', addCategoryRow);
+        if (reloadBtn) reloadBtn.addEventListener('click', loadCategories);
+        box.addEventListener('click', async function (e) {
+            var btn = e.target.closest('[data-act]');
+            if (!btn) return;
+            var tr = btn.closest('tr');
+            if (!tr) return;
+            var act = btn.getAttribute('data-act');
+            if (act === 'cancel') {
+                tr.parentNode.removeChild(tr);
+                return;
+            }
+            if (act === 'create') {
+                var payload = readCategoryRow(tr, true);
+                if (!payload.key) { catMsg('请填写分类标识', true); return; }
+                if (!payload.label) { catMsg('请填写分类名称', true); return; }
+                submitCategory('POST', '/rtls/api/map/categories', payload, '分类已添加');
+                return;
+            }
+            if (act === 'save') {
+                var value = readCategoryRow(tr, false);
+                if (!value.label) { catMsg('分类名称不能为空', true); return; }
+                submitCategory('PUT', '/rtls/api/map/categories/' + encodeURIComponent(value.key), value, '分类已保存');
+                return;
+            }
+            if (act === 'del') {
+                var key = tr.getAttribute('data-key');
+                if (!(await UI.confirm({ title: '删除分类', message: '删除分类「' + key + '」？\n若仍有标记使用该分类，需要先调整这些标记。', confirmText: '删除', danger: true }))) return;
+                catMsg('删除中…');
+                fetch('/rtls/api/map/categories/' + encodeURIComponent(key), {
+                    method: 'DELETE',
+                    credentials: 'same-origin'
+                }).then(function (r) {
+                    return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+                }).then(function (res) {
+                    if (!res.ok || !res.data.success) {
+                        throw new Error((res.data && res.data.message) || '删除失败');
+                    }
+                    catMsg('分类已删除');
+                    loadCategories();
+                }).catch(function (err) {
+                    catMsg(err.message || '删除失败', true);
+                });
+            }
+        });
+        loadCategories();
+    })();
+
+    var PAGE_CSRF = <%- JSON.stringify(typeof csrf !== 'undefined' ? csrf : '').replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') %>;
+    var LOGS_CURRENT = <%- JSON.stringify((settings && settings.logs) || {}).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') %>;
+    var ACTOR_HAS_2FA = <%= (typeof actorHas2fa !== 'undefined' && actorHas2fa) ? 'true' : 'false' %>;
+
+    function logsChanged(settings) {
+        var bag = settings.logs || {};
+        var keys = Object.keys(LOGS_CURRENT);
+        if (!keys.length) keys = Object.keys(bag);
+        return keys.some(function (k) {
+            return String(LOGS_CURRENT[k] || '') !== String(bag[k] || '');
+        });
+    }
+
+    function askReauth() {
+        return new Promise(function (resolve, reject) {
+            var modal = document.getElementById('reauthModal');
+            var passEl = document.getElementById('reauthPass');
+            var totpEl = document.getElementById('reauthTotp');
+            var totpWrap = document.getElementById('reauthTotpWrap');
+            var hint = document.getElementById('reauthHint');
+            var errEl = document.getElementById('reauthErr');
+            passEl.value = '';
+            totpEl.value = '';
+            errEl.style.display = 'none';
+            totpWrap.style.display = ACTOR_HAS_2FA ? 'block' : 'none';
+            hint.textContent = ACTOR_HAS_2FA
+                ? '修改日志保留需密码和动态验证码，随后请到服务器终端确认。'
+                : '修改日志保留需输入当前账号密码，随后请到服务器终端确认。';
+            modal.style.display = 'flex';
+            passEl.focus();
+            function close(ok) {
+                modal.style.display = 'none';
+                document.getElementById('reauthOk').removeEventListener('click', onOk);
+                document.getElementById('reauthCancel').removeEventListener('click', onCancel);
+                if (ok) resolve({ password: passEl.value, totp: totpEl.value });
+                else reject(new Error('cancelled'));
+            }
+            function onCancel() { close(false); }
+            function onOk() {
+                if (!passEl.value) {
+                    errEl.textContent = '请输入密码';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                if (ACTOR_HAS_2FA && !totpEl.value) {
+                    errEl.textContent = '请输入动态验证码';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                close(true);
+            }
+            document.getElementById('reauthCancel').addEventListener('click', onCancel);
+            document.getElementById('reauthOk').addEventListener('click', onOk);
+        });
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        syncNavHidden();
+        var settings = {};
+        form.querySelectorAll('input[data-cat][data-key], textarea[data-cat][data-key], select[data-cat][data-key]').forEach(function (input) {
+            if (input.getAttribute('data-skip-submit') === '1') return;
+            var cat = input.getAttribute('data-cat');
+            var key = input.getAttribute('data-key');
+            if (!settings[cat]) settings[cat] = {};
+            settings[cat][key] = input.value.trim();
+        });
+        var needLogsConfirm = logsChanged(settings);
+        var run = Promise.resolve(null);
+        if (needLogsConfirm) run = askReauth();
+        run.then(function (reauth) {
+            msg.textContent = needLogsConfirm ? '等待服务器终端确认（y/n 与确认码）…' : '保存中…';
+            msg.className = 'settings-msg';
+            var body = { settings: settings };
+            body.csrf_token = PAGE_CSRF;
+            if (reauth) {
+                body.confirm_password = reauth.password;
+                body.confirm_totp = reauth.totp;
+            }
+            return fetch('/api/system-settings', {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout ? AbortSignal.timeout(360000) : undefined
+            }).then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); });
+        }).then(function (res) {
+            if (!res) return;
+            if (!res.ok || !res.data.success) {
+                msg.textContent = (res.data && res.data.message) || '保存失败';
+                msg.className = 'settings-msg err';
+                return;
+            }
+            msg.textContent = res.data.message || '已保存';
+            msg.className = 'settings-msg ok';
+            if (window.PlatformNav) PlatformNav.markClean(document.getElementById('system-settings-form'));
+            var navTip = document.getElementById('nav-editor-msg');
+            if (navTip) navTip.textContent = '';
+            if (res.data.settings && res.data.settings.logs) LOGS_CURRENT = res.data.settings.logs;
+            try {
+                if (res.data.settings && res.data.settings.nav && res.data.settings.nav.nav_items) {
+                    renderNavGroups(JSON.parse(res.data.settings.nav.nav_items));
+                }
+            } catch (err) { /* ignore */ }
+            if (window.__serialPanelRefresh) window.__serialPanelRefresh();
+            if (window.__mqttPanelRefresh) window.__mqttPanelRefresh();
+        }).catch(function (err) {
+            if (err && err.message === 'cancelled') {
+                msg.textContent = '已取消';
+                msg.className = 'settings-msg';
+                return;
+            }
+            msg.textContent = '网络错误或等待超时';
+            msg.className = 'settings-msg err';
+        });
+    });
+
+    // PWA 图标：不是系统设置字段，单独走上传接口（服务端重新编码后派生各尺寸）
+    (function () {
+        var btn = document.getElementById('btn-pwa-icon-upload');
+        var fileEl = document.getElementById('pwa-icon-file');
+        var msgEl = document.getElementById('pwa-icon-msg');
+        var preview = document.getElementById('pwa-icon-preview');
+        if (!btn || !fileEl || !msgEl) return;
+
+        btn.addEventListener('click', function () {
+            var file = fileEl.files && fileEl.files[0];
+            if (!file) {
+                msgEl.textContent = '请先选择图片';
+                msgEl.className = 'settings-msg err';
+                return;
+            }
+            var body = new FormData();
+            body.append('icon', file);
+            body.append('csrf_token', PAGE_CSRF);
+
+            btn.disabled = true;
+            msgEl.textContent = '上传中…';
+            msgEl.className = 'settings-msg';
+
+            fetch('/api/pwa-icon', {
+                method: 'POST',
+                credentials: 'same-origin',
+                body: body
+            }).then(function (r) {
+                return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+            }).then(function (res) {
+                if (!res.ok || !res.data.success) {
+                    msgEl.textContent = (res.data && res.data.message) || '上传失败';
+                    msgEl.className = 'settings-msg err';
+                    return;
+                }
+                msgEl.textContent = res.data.message || '图标已更新';
+                msgEl.className = 'settings-msg ok';
+                if (preview) preview.src = '/platform/pwa/icon-192.png?t=' + Date.now();
+                fileEl.value = '';
+            }).catch(function () {
+                msgEl.textContent = '网络错误，上传失败';
+                msgEl.className = 'settings-msg err';
+            }).then(function () {
+                btn.disabled = false;
+            });
+        });
+    })();
+})();
+</script>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var scanBtn = document.getElementById('btn-serial-scan');
+    var portsBox = document.getElementById('serial-ports-box');
+    var infoEl = document.getElementById('serial-platform-info');
+    var permHint = document.getElementById('serial-permission-hint');
+    var statusBtn = document.getElementById('btn-serial-status-refresh');
+    var statusMsg = document.getElementById('serial-status-msg');
+    var connBox = document.getElementById('serial-connections-box');
+    if (!scanBtn || !portsBox) return;
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+    function fmt(v) {
+        if (!v) return '—';
+        var d = new Date(v);
+        if (isNaN(d.getTime())) return String(v);
+        function p(n) { return String(n).padStart(2, '0'); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function statusLabel(s) {
+        return {
+            connected: '已连接', connecting: '连接中', disconnected: '已断开', stopped: '未连接', error: '连接错误',
+            port_busy: '端口占用', port_missing: '端口不存在', invalid_port: '端口无效', unsupported: '环境不支持',
+            global_disabled: '全局未启用', device_disabled: '设备停用', disabled: '已停用',
+            protocol_mismatch: '协议不是 RS232', unknown: '未知'
+        }[s] || s || '未知';
+    }
+    function renderPorts(data) {
+        var platform = data.platform || {};
+        infoEl.textContent = '平台：' + (platform.platform || '—') + ' / ' + (platform.arch || '—') +
+            (platform.supported ? '' : '（' + (platform.reason || '不支持串口') + '）');
+        infoEl.className = 'settings-msg' + (platform.supported ? '' : ' err');
+        if (permHint) {
+            if (data.linux_permission_hint) {
+                permHint.textContent = data.linux_permission_hint;
+                permHint.hidden = false;
+            } else {
+                permHint.hidden = true;
+            }
+        }
+        if (!data.ports_ok) {
+            portsBox.innerHTML = '<p class="settings-hint">' + esc(data.ports_reason || '无法扫描串口') + '</p>';
+        } else if (!data.ports || !data.ports.length) {
+            portsBox.innerHTML = '<p class="settings-hint">未发现串口设备，可手动填写端口名称。</p>';
+        } else {
+            portsBox.innerHTML = '<div style="overflow-x:auto"><table class="perm-table"><thead><tr>' +
+                '<th>端口</th><th>厂商</th><th>序列号</th><th>可访问</th><th>占用设备</th></tr></thead><tbody>' +
+                data.ports.map(function (p) {
+                    var access = p.accessible === true ? '可读写' : (p.accessible === false ? '不可访问（权限不足）' : '—');
+                    return '<tr><td><code>' + esc(p.path) + '</code></td><td>' + esc(p.manufacturer || '—') +
+                        '</td><td>' + esc(p.serial_number || '—') + '</td><td>' + esc(access) +
+                        '</td><td>' + esc(p.occupied_by || '—') + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+        var conns = data.connections || [];
+        if (!conns.length) {
+            connBox.innerHTML = '<p class="settings-hint">暂无设备串口配置。</p>';
+        } else {
+            connBox.innerHTML = '<div style="overflow-x:auto"><table class="perm-table"><thead><tr>' +
+                '<th>设备</th><th>方式</th><th>端口</th><th>配置</th><th>状态</th><th>最近错误</th><th>最近连接</th><th>最近数据</th><th>重连</th></tr></thead><tbody>' +
+                conns.map(function (c) {
+                    var rt = c.runtime || {};
+                    var st = rt.status && rt.status !== 'stopped' ? rt.status : c.last_status;
+                    return '<tr><td>' + esc(c.device_name || c.device_no) + '</td>' +
+                        '<td>' + (c.mode === 'client' ? ('现场客户端 ' + esc(c.client_name || c.client_no || '')) : '服务端原生') + '</td>' +
+                        '<td><code>' + esc(c.port_name) + '</code></td>' +
+                        '<td>' + (c.enabled ? '启用' : '停用') + '</td><td>' + esc(statusLabel(st)) + '</td>' +
+                        '<td>' + esc(rt.error || c.last_error || '—') + '</td>' +
+                        '<td>' + esc(fmt(rt.connected_at || c.last_connected_at)) + '</td>' +
+                        '<td>' + esc(fmt(rt.last_data_at || c.last_data_at || c.last_seen_at)) + '</td>' +
+                        '<td>' + esc(rt.reconnects || 0) + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+    }
+    function loadInfo(msg) {
+        if (msg) { infoEl.textContent = msg; infoEl.className = 'settings-msg'; }
+        fetch('/device/api/serial/info', { credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+            .then(function (res) {
+                if (!res.ok || !res.data.success) throw new Error((res.data && res.data.message) || '读取串口信息失败');
+                renderPorts(res.data.data || {});
+            })
+            .catch(function (err) {
+                infoEl.textContent = err.message || '读取串口信息失败';
+                infoEl.className = 'settings-msg err';
+            });
+    }
+    window.__serialPanelRefresh = function () { loadInfo(); };
+    scanBtn.addEventListener('click', function () { loadInfo('正在扫描串口…'); });
+    if (statusBtn) statusBtn.addEventListener('click', function () { statusMsg.textContent = '刷新中…'; loadInfo(); statusMsg.textContent = ''; });
+    loadInfo();
+})();
+</script>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var refreshBtn = document.getElementById('btn-access-status-refresh');
+    var statusBox = document.getElementById('access-status-box');
+    var statusMsg = document.getElementById('access-status-msg');
+    var reconnectBtn = document.getElementById('btn-mqtt-reconnect');
+    var testBtn = document.getElementById('btn-mqtt-test');
+    var testMsg = document.getElementById('mqtt-test-msg');
+    if (!refreshBtn || !statusBox) return;
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+    function fmt(v) {
+        if (!v) return '—';
+        var d = new Date(v);
+        if (isNaN(d.getTime())) return String(v);
+        function p(n) { return String(n).padStart(2, '0'); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function fieldVal(key, fallback) {
+        var el = document.getElementById('f-device_access-' + key);
+        return el && el.value !== '' ? el.value : fallback;
+    }
+    function mqttStatusLabel(s) {
+        return {
+            connected: '已连接', connecting: '连接中', reconnecting: '重连中', disconnected: '已断开',
+            stopped: '未启用/未连接', unconfigured: '未配置 Broker', error: '连接错误'
+        }[s] || s || '未知';
+    }
+    function requestJson(url, opts, timeoutMs) {
+        var method = (opts && opts.method) || 'GET';
+        var ctrl = window.AbortController ? new AbortController() : null;
+        var timer = null;
+        var o = Object.assign({ credentials: 'same-origin' }, opts || {});
+        if (ctrl) {
+            o.signal = ctrl.signal;
+            timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 10000);
+        }
+        function cleanup() { if (timer) clearTimeout(timer); }
+        return fetch(url, o).then(function (r) {
+            return r.text().then(function (text) {
+                cleanup();
+                var data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
+                if (r.status === 404) {
+                    throw new Error('接口不存在：' + method + ' ' + url + '（HTTP 404'
+                        + (data && data.message ? '，' + data.message : '') + '；请确认服务端已更新并重启）');
+                }
+                if (r.status === 403) {
+                    throw new Error((data && data.message) || ('无权限访问：' + method + ' ' + url + '（HTTP 403）'));
+                }
+                if (r.status === 401) {
+                    throw new Error((data && data.message) || ('登录已失效，请重新登录（HTTP 401）'));
+                }
+                if (!r.ok) {
+                    throw new Error(((data && data.message) || ('请求失败 HTTP ' + r.status))
+                        + ' [' + method + ' ' + url + ']');
+                }
+                if (!data) throw new Error('响应解析失败（非 JSON）：' + method + ' ' + url);
+                return data;
+            });
+        }, function (err) {
+            cleanup();
+            if (err && err.name === 'AbortError') {
+                throw new Error('请求超时：' + method + ' ' + url);
+            }
+            throw new Error('网络错误：' + ((err && err.message) || '无法连接服务端')
+                + ' [' + method + ' ' + url + ']');
+        });
+    }
+    function render(data) {
+        var mqtt = data.mqtt || {};
+        var broker = mqtt.brokerAddress || mqtt.broker || '';
+        var subs = mqtt.subscriptions || [];
+        var topicFilter = mqtt.topicFilter || 'areon/+/devices/+/up';
+        var clientId = mqtt.clientId || mqtt.client_id || '';
+        var lastError = mqtt.lastError || mqtt.last_error || '';
+        var connectedAt = mqtt.connectedAt || mqtt.last_connected_at;
+        var lastMessageAt = mqtt.lastMessageAt || mqtt.last_message_at;
+        var subLabel = mqtt.subscribed ? ('已订阅（' + (subs.join('、') || topicFilter) + '）') : '未订阅';
+        var rows = [
+            ['MQTT 连接', mqttStatusLabel(mqtt.status) + (mqtt.configured ? '（已配置 Broker）' : '（未配置 Broker）')],
+            ['Broker', (broker || '—') + ' / vhost ' + (mqtt.vhost || '/')],
+            ['订阅状态', subLabel + '；Topic 过滤器 ' + topicFilter],
+            ['最近连接 / 最近消息', fmt(connectedAt) + ' / ' + fmt(lastMessageAt)],
+            ['Client ID', clientId || '—'],
+            ['自动连接 / 重连', (mqtt.auto_connect ? '开启' : '关闭') + ' / ' + (mqtt.auto_reconnect ? '开启' : '关闭') +
+                '（' + (mqtt.reconnect_interval_ms || 0) + ' ms）'],
+            ['接收 / 入库 / 解析失败 / 拒绝 / 重连', (mqtt.received_count || 0) + ' / ' + (mqtt.ingested_count || 0) + ' / ' +
+                (mqtt.parse_fail_count || 0) + ' / ' + (mqtt.rejected_count || 0) + ' / ' + (mqtt.reconnect_count || 0)],
+            ['下行发布成功 / 失败', (mqtt.published_count || 0) + ' / ' + (mqtt.publish_fail_count || 0)],
+            ['最近错误', lastError || '—']
+        ];
+        statusBox.innerHTML = '<div style="overflow-x:auto"><table class="perm-table"><thead><tr>' +
+            '<th>项目</th><th>当前值</th></tr></thead><tbody>' +
+            rows.map(function (r) {
+                return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
+    }
+    var loadingStatus = false;
+    function loadStatus(loadingText) {
+        if (loadingStatus) return Promise.resolve(null);
+        loadingStatus = true;
+        if (refreshBtn) refreshBtn.disabled = true;
+        if (loadingText) { statusMsg.textContent = loadingText; statusMsg.className = 'settings-msg'; }
+        return requestJson('/device/api/access/status', { method: 'GET' }, 8000)
+            .then(function (data) {
+                if (!data || data.success === false) throw new Error((data && data.message) || '读取接入服务状态失败');
+                render(data.data || {});
+                return data;
+            })
+            .catch(function (err) {
+                statusMsg.textContent = err.message || '读取接入服务状态失败';
+                statusMsg.className = 'settings-msg err';
+                return null;
+            })
+            .then(function (res) {
+                loadingStatus = false;
+                if (refreshBtn) refreshBtn.disabled = false;
+                return res;
+            });
+    }
+    window.__mqttPanelRefresh = function () {
+        return loadStatus().then(function (res) {
+            if (res) {
+                statusMsg.textContent = '配置已保存，已刷新当前实际连接状态';
+                statusMsg.className = 'settings-msg ok';
+            }
+        });
+    };
+    refreshBtn.addEventListener('click', function () {
+        loadStatus('正在刷新…').then(function (res) {
+            if (res) {
+                statusMsg.textContent = '状态已刷新（' + new Date().toLocaleTimeString() + '）';
+                statusMsg.className = 'settings-msg ok';
+            }
+        });
+    });
+    if (reconnectBtn) {
+        reconnectBtn.addEventListener('click', function () {
+            reconnectBtn.disabled = true;
+            statusMsg.textContent = '正在重新连接 MQTT（等待实际连接结果）…';
+            statusMsg.className = 'settings-msg';
+            requestJson('/device/api/mqtt/reconnect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}'
+            }, 25000).then(function (data) {
+                if (!data || data.success === false) throw new Error((data && data.message) || '重新连接失败');
+                var d = data.data || {};
+                var ok = d.ok === true;
+                statusMsg.textContent = (ok ? '重新连接成功：' : '重新连接失败：')
+                    + (d.message || data.message || (ok ? 'MQTT 重新连接成功' : 'MQTT 重新连接失败'));
+                statusMsg.className = 'settings-msg ' + (ok ? 'ok' : 'err');
+                return loadStatus();
+            }).catch(function (err) {
+                statusMsg.textContent = err.message || '重新连接失败';
+                statusMsg.className = 'settings-msg err';
+            }).then(function () { reconnectBtn.disabled = false; });
+        });
+    }
+    if (testBtn) {
+        testBtn.addEventListener('click', function () {
+            testBtn.disabled = true;
+            testMsg.textContent = '正在测试连接（临时连接，不保存配置）…';
+            testMsg.className = 'settings-msg';
+            var payload = {
+                mqtt_broker_url: fieldVal('mqtt_broker_url', ''),
+                mqtt_port: Number(fieldVal('mqtt_port', '1883')),
+                mqtt_vhost: fieldVal('mqtt_vhost', '/'),
+                mqtt_username: fieldVal('mqtt_username', ''),
+                mqtt_password: fieldVal('mqtt_password', ''),
+                mqtt_client_id: fieldVal('mqtt_client_id', 'areon-device-mqtt'),
+                mqtt_qos: fieldVal('mqtt_qos', '1'),
+                mqtt_auto_connect: fieldVal('mqtt_auto_connect', '0'),
+                mqtt_auto_reconnect: fieldVal('mqtt_auto_reconnect', '1'),
+                mqtt_reconnect_interval_ms: Number(fieldVal('mqtt_reconnect_interval_ms', '5000')),
+                mqtt_keepalive_sec: Number(fieldVal('mqtt_keepalive_sec', '60')),
+                mqtt_connect_timeout_ms: Number(fieldVal('mqtt_connect_timeout_ms', '10000')),
+                mqtt_broker_auth_verified: fieldVal('mqtt_broker_auth_verified', '0')
+            };
+            requestJson('/device/api/mqtt/test', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }, 12000).then(function (data) {
+                if (!data || data.success === false) throw new Error((data && data.message) || '测试失败');
+                var d = data.data || {};
+                testMsg.textContent = d.ok
+                    ? ('连接成功（' + (d.elapsed_ms || 0) + ' ms）')
+                    : ((d.message || '连接失败') + (d.code ? '（' + d.code + '）' : ''));
+                testMsg.className = 'settings-msg' + (d.ok ? ' ok' : ' err');
+                loadStatus();
+            }).catch(function (err) {
+                testMsg.textContent = err.message || '测试失败';
+                testMsg.className = 'settings-msg err';
+            }).then(function () { testBtn.disabled = false; });
+        });
+    }
+    loadStatus();
+})();
+</script>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var refreshBtn = document.getElementById('btn-gb-status-refresh');
+    var box = document.getElementById('gb-status-box');
+    var msg = document.getElementById('gb-status-msg');
+    if (!refreshBtn || !box) return;
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+    function loadGbStatus() {
+        msg.textContent = '读取中…';
+        fetch('/device/api/access/status', { credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+                if (!res.ok || !res.data.success) throw new Error((res.data && res.data.message) || '读取状态失败');
+                var gb = (res.data.data && res.data.data.gb28181) || {};
+                var rows = [
+                    ['接入状态', gb.enabled ? '已启用' : '未启用'],
+                    ['服务密钥', gb.service_configured ? '已配置' : '未配置'],
+                    ['注册设备 / 设备总数', (gb.devices_registered || 0) + ' / ' + (gb.devices_total || 0)]
+                ];
+                box.innerHTML = '<div style="overflow-x:auto"><table class="perm-table"><thead><tr>' +
+                    '<th>项目</th><th>当前值</th></tr></thead><tbody>' +
+                    rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') +
+                    '</tbody></table></div>';
+                msg.textContent = '已刷新（' + new Date().toLocaleTimeString() + '）';
+                msg.className = 'settings-msg ok';
+            })
+            .catch(function (err) {
+                msg.textContent = err.message || '读取状态失败';
+                msg.className = 'settings-msg err';
+            });
+    }
+    refreshBtn.addEventListener('click', loadGbStatus);
+    loadGbStatus();
+})();
+</script>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var panel = document.getElementById('device-alarm-rules-panel');
+    var saveBtn = document.getElementById('btn-alarm-rules-save');
+    if (!panel || !saveBtn) return;
+    var state = { rulesData: { defaults: {}, rules: [] }, org: { branches: [], sites: [], agencies: [] }, agencies: [] };
+    var RULE_FIELDS = ['battery_low_pct', 'max_position_accuracy_m', 'heartbeat_interval_sec', 'offline_tolerance_sec', 'position_timeout_sec'];
+    var RULE_INPUTS = {
+        battery_low_pct: 'rule-battery', max_position_accuracy_m: 'rule-accuracy',
+        heartbeat_interval_sec: 'rule-heartbeat', offline_tolerance_sec: 'rule-tolerance',
+        position_timeout_sec: 'rule-position-timeout'
+    };
+    function $(id) { return document.getElementById(id); }
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+    function msg(text, isErr) {
+        var el = $('alarm-rules-msg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'settings-msg' + (isErr ? ' err' : (text ? ' ok' : ''));
+    }
+    function requestJson(url, opts) {
+        var init = Object.assign({ credentials: 'same-origin', headers: { Accept: 'application/json' } }, opts || {});
+        if (init.body !== undefined) {
+            init.headers['Content-Type'] = 'application/json';
+            init.body = JSON.stringify(init.body);
+        }
+        return fetch(url, init).then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (data) {
+                if (!r.ok || (data && data.success === false)) {
+                    throw new Error((data && data.message) || ('请求失败（' + r.status + '）'));
+                }
+                return data || {};
+            });
+        });
+    }
+    function fillSelect(sel, items, allLabel, valueKey, labelKey) {
+        if (!sel) return;
+        var keep = sel.value;
+        var html = '<option value="">' + esc(allLabel) + '</option>';
+        (items || []).forEach(function (it) {
+            html += '<option value="' + esc(it[valueKey]) + '">' + esc(it[labelKey]) + '</option>';
+        });
+        sel.innerHTML = html;
+        if (keep && Array.prototype.some.call(sel.options, function (o) { return o.value === keep; })) sel.value = keep;
+    }
+    function findRule(branchId, siteId, agencyId, deviceNo) {
+        return (state.rulesData.rules || []).find(function (r) {
+            return Number(r.branch_id) === Number(branchId) && Number(r.site_id) === Number(siteId)
+                && Number(r.agency_id) === Number(agencyId) && String(r.device_no || '') === String(deviceNo || '');
+        }) || null;
+    }
+    function syncRuleForm() {
+        var existing = findRule(
+            Number($('rule-branch').value) || 0,
+            Number($('rule-site').value) || 0,
+            Number($('rule-agency').value) || 0,
+            $('rule-device-no').value.trim()
+        );
+        var base = existing || state.rulesData.defaults || {};
+        RULE_FIELDS.forEach(function (k) {
+            var el = $(RULE_INPUTS[k]);
+            if (el) el.value = base[k] == null ? '' : base[k];
+        });
+        $('btn-alarm-rules-delete').hidden = !existing;
+    }
+    function syncRuleScope() {
+        var branchId = Number($('rule-branch').value) || 0;
+        var sites = (state.org.sites || []).filter(function (s) { return String(s.branch_id) === String(branchId); });
+        var siteSel = $('rule-site');
+        fillSelect(siteSel, sites, '不限', 'id', 'name');
+        siteSel.value = '';
+        $('rule-site-field').hidden = !branchId || !sites.length;
+        var agencySel = $('rule-agency');
+        agencySel.innerHTML = '<option value="">不限</option>';
+        agencySel.value = '';
+        $('rule-agency-field').hidden = true;
+        state.agencies = (state.org.agencies || []).filter(function (a) { return String(a.branch_id) === String(branchId); });
+        syncRuleForm();
+    }
+    function syncRuleAgency() {
+        var branchId = Number($('rule-branch').value) || 0;
+        var siteId = Number($('rule-site').value) || 0;
+        var list = state.agencies.filter(function (a) { return !siteId || String(a.site_id) === String(siteId); });
+        var agencySel = $('rule-agency');
+        var keep = agencySel.value;
+        fillSelect(agencySel, list, '不限', 'id', 'name');
+        agencySel.value = list.some(function (a) { return String(a.id) === keep; }) ? keep : '';
+        $('rule-agency-field').hidden = !list.length;
+        syncRuleForm();
+    }
+    async function loadRules() {
+        try {
+            var results = await Promise.all([
+                requestJson('/device/api/device-alarms/rules'),
+                requestJson('/device/api/device-alarms/org-options')
+            ]);
+            state.rulesData = results[0].data || { defaults: {}, rules: [] };
+            state.org = results[1].data || { branches: [], sites: [], agencies: [] };
+            var bSel = $('rule-branch');
+            var current = bSel.value;
+            var html = state.rulesData.can_manage_all ? '<option value="0">全局默认</option>' : '';
+            (state.org.branches || []).forEach(function (b) {
+                html += '<option value="' + Number(b.id) + '">' + esc(b.name) + '</option>';
+            });
+            bSel.innerHTML = html;
+            if (current && Array.prototype.some.call(bSel.options, function (o) { return o.value === current; })) bSel.value = current;
+            else if (!state.rulesData.can_manage_all && bSel.options.length) bSel.value = bSel.options[0].value;
+            syncRuleScope();
+            msg('');
+        } catch (err) {
+            msg(err.message || '读取告警规则失败', true);
+        }
+    }
+    async function saveRule() {
+        var body = {
+            branch_id: Number($('rule-branch').value) || 0,
+            site_id: Number($('rule-site').value) || 0,
+            agency_id: Number($('rule-agency').value) || 0,
+            device_no: $('rule-device-no').value.trim(),
+            battery_low_pct: $('rule-battery').value,
+            max_position_accuracy_m: $('rule-accuracy').value,
+            heartbeat_interval_sec: $('rule-heartbeat').value,
+            offline_tolerance_sec: $('rule-tolerance').value,
+            position_timeout_sec: $('rule-position-timeout').value
+        };
+        try {
+            saveBtn.disabled = true;
+            await requestJson('/device/api/device-alarms/rules', { method: 'PUT', body: body });
+            await loadRules();
+            msg('告警规则已保存');
+        } catch (err) {
+            msg(err.message || '保存失败', true);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    }
+    async function deleteRule() {
+        var body = {
+            branch_id: Number($('rule-branch').value) || 0,
+            site_id: Number($('rule-site').value) || 0,
+            agency_id: Number($('rule-agency').value) || 0,
+            device_no: $('rule-device-no').value.trim(),
+            enabled: false
+        };
+        try {
+            await requestJson('/device/api/device-alarms/rules', { method: 'PUT', body: body });
+            await loadRules();
+            msg('规则已删除');
+        } catch (err) {
+            msg(err.message || '删除失败', true);
+        }
+    }
+    $('rule-branch').addEventListener('change', syncRuleScope);
+    $('rule-site').addEventListener('change', syncRuleAgency);
+    $('rule-agency').addEventListener('change', syncRuleForm);
+    $('rule-device-no').addEventListener('input', syncRuleForm);
+    saveBtn.addEventListener('click', saveRule);
+    $('btn-alarm-rules-delete').addEventListener('click', deleteRule);
+    loadRules();
+})();
+</script>
+<%- include('partials/footer') %>

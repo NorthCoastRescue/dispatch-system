@@ -1,0 +1,14 @@
+{
+  "server_url": "",
+  "tls_verify": true,
+  "client_no": "",
+  "client_name": "",
+  "heartbeat_sec": 15,
+  "local_instances": [],
+  "cache": {
+    "max_frames": 20000,
+    "max_bytes": 67108864,
+    "max_age_hours": 72
+  },
+  "remote_write_enabled": false
+}
