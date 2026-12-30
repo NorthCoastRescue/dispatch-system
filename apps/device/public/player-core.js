@@ -19,6 +19,7 @@
         var announced = false;
         var gen = 0;
         var running = false;
+        var decodeFailed = false;
         var frames = 0;
         var lastFpsAt = performance.now();
         var firstTs = null;
@@ -63,7 +64,10 @@
             decoder = new VideoDecoder({
                 output: drawFrame,
                 error: function (err) {
+                    decodeFailed = true;
+                    running = false;
                     onState('error', { message: '解码错误：' + (err && err.message ? err.message : err) });
+                    if (controller) { try { controller.abort(); } catch (_) { /* ignore */ } }
                 }
             });
             decoderConfig = { codec: init.codec, description: desc, optimizeForLatency: true };
@@ -123,6 +127,7 @@
             configured = false;
             needsReconfig = false;
             decoderConfig = null;
+            decodeFailed = false;
             announced = false;
             firstTs = null;
             frames = 0;
@@ -180,9 +185,14 @@
                 }
             } catch (err) {
                 if (my !== gen) return;
+                if (decodeFailed) return;
+                running = false;
+                onState('error', { message: '播放中断：' + (err && err.message ? err.message : err) });
+                return;
             }
             if (my !== gen) return;
             running = false;
+            if (decodeFailed) return;
             onState('ended');
         }
 

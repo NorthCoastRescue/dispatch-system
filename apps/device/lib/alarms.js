@@ -11,6 +11,7 @@ const audit = require('./audit');
 const scope = require('./scope');
 const permissions = require('../../_shared/permissions');
 const deviceAlarmEvents = require('../../rms/lib/deviceAlarmEvents');
+const notifyPrefs = require('./deviceNotifyPrefs');
 
 const PRIORITY_LEVEL = { 1: 'critical', 2: 'warning' };
 
@@ -119,6 +120,9 @@ function getNotifier(db) {
 
 /** 按现有通知规则推送；失败不影响报警落库。 */
 async function notifyAlarm(db, alarm, device) {
+    const text = [alarm && alarm.description, alarm && alarm.alarm_type].filter(Boolean).join(' ');
+    const prefs = await notifyPrefs.get(db, device.device_no).catch(() => notifyPrefs.DEFAULTS);
+    if (!notifyPrefs.allowed(prefs, /离线|offline|信号丢失|signal\s*loss/i.test(text) ? 'offline' : 'alarm')) return;
     // 接收人：系统管理员 + 在设备组织范围内具备 device.view 的账号
     const [users] = await db.query('SELECT id, username, role FROM users WHERE disabled=0 LIMIT 1000');
     const targets = users.filter((u) => (permissions.isSuperAdmin(u)

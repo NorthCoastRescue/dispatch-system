@@ -44,50 +44,10 @@ function fail(res, err, fallback) {
     return res.status(500).json({ success: false, message: fallback || '操作失败' });
 }
 
-/** 归属节点 -> 分局/站点/单位 */
-async function orgOfHolder(type, id) {
-    const hid = Number(id) || 0;
-    if (!hid) return { branchId: 0, siteId: 0, agencyId: 0 };
-    if (type === 'branch') return { branchId: hid, siteId: 0, agencyId: 0 };
-    if (type === 'site') {
-        const [rows] = await db.query('SELECT branch_id FROM sites WHERE id=?', [hid]);
-        return { branchId: rows.length ? Number(rows[0].branch_id) || 0 : 0, siteId: hid, agencyId: 0 };
-    }
-    if (type === 'agency') {
-        const [rows] = await db.query(
-            'SELECT a.site_id, s.branch_id FROM agencies a JOIN sites s ON s.id = a.site_id WHERE a.id=?', [hid]);
-        return rows.length
-            ? { branchId: Number(rows[0].branch_id) || 0, siteId: Number(rows[0].site_id) || 0, agencyId: hid }
-            : { branchId: 0, siteId: 0, agencyId: hid };
-    }
-    if (type === 'member') {
-        const [rows] = await db.query(
-            `SELECT COALESCE(v.agency_id, 0) AS agency_id,
-                    COALESCE(a.site_id, v.site_id, 0) AS site_id,
-                    COALESCE(s.branch_id, v.branch_id, 0) AS branch_id
-               FROM members v
-               LEFT JOIN agencies a ON a.id = v.agency_id
-               LEFT JOIN sites s ON s.id = COALESCE(a.site_id, v.site_id)
-              WHERE v.id=?`, [hid]);
-        if (!rows.length) return { branchId: 0, siteId: 0, agencyId: 0 };
-        return {
-            branchId: Number(rows[0].branch_id) || 0,
-            siteId: Number(rows[0].site_id) || 0,
-            agencyId: Number(rows[0].agency_id) || 0
-        };
-    }
-    if (type === 'kit') {
-        const [rows] = await db.query('SELECT holder_type, holder_id FROM inv_kits WHERE id=?', [hid]);
-        if (!rows.length) return { branchId: 0, siteId: 0, agencyId: 0 };
-        return orgOfHolder(rows[0].holder_type, rows[0].holder_id);
-    }
-    return { branchId: 0, siteId: 0, agencyId: 0 };
-}
-
 async function holderAllowed(user, code, type, id) {
     if (!user) return false;
     if (permissions.isSuperAdmin(user)) return true;
-    const org = await orgOfHolder(type, id);
+    const org = await store.orgOfHolder(db, type, id);
     return permissions.hasPermissionIn(user, code, org.branchId, org.agencyId, org.siteId);
 }
 

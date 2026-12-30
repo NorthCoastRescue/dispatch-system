@@ -9,6 +9,7 @@ const permissions = require('../../_shared/permissions');
 const bindingStore = require('../../rtls/lib/bindingStore');
 const deviceRegistry = require('../../rtls/lib/deviceRegistry');
 const deviceState = require('./deviceState');
+const notifyPrefs = require('./deviceNotifyPrefs');
 const { scopeClause, isSystemScope, deviceInScope } = require('./scope');
 const audit = require('./audit');
 
@@ -333,7 +334,7 @@ async function getDevice(user, deviceNo) {
             console.warn('[device] runtime state:', err && err.message ? err.message : err);
             return null;
         });
-    const [services, bindings, logs, credentials, states] = await Promise.all([
+    const [services, bindings, logs, credentials, states, prefs] = await Promise.all([
         db.query(
             'SELECT id, service_type, endpoint, config_json, enabled, status, last_seen_at, last_error FROM device_services WHERE device_id=? ORDER BY id',
             [item.id]
@@ -345,7 +346,8 @@ async function getDevice(user, deviceNo) {
             [item.device_no]
         ).then((r) => r[0]),
         credentialsTask,
-        statesTask
+        statesTask,
+        notifyPrefs.get(db, item.device_no).catch(() => notifyPrefs.DEFAULTS)
     ]);
     if (states) {
         attachRuntime(item, states.byDeviceNo.get(String(item.device_no)));
@@ -358,7 +360,8 @@ async function getDevice(user, deviceNo) {
         bindings,
         audit: logs,
         credentials,
-        credential_error: credentialError
+        credential_error: credentialError,
+        notify_prefs: prefs
     });
 }
 
@@ -522,6 +525,28 @@ async function updateDevice(user, deviceNo, body, ctx) {
         });
     });
     return { device_no: before.device_no };
+}
+
+async function setNotifyPrefs(user, deviceNo, body, ctx) {
+    const db = getCorePool();
+    const before = await findDevice(db, deviceNo);
+    if (!before) throw httpError(404, '设备不存在');
+    if (!deviceInScope(user, 'device.manage', before, permissions)) throw httpError(403, '无权维护该设备');
+    const actor = user && user.username ? String(user.username).slice(0, 64) : null;
+    const prev = await notifyPrefs.get(db, before.device_no);
+    let saved = null;
+    await withTransaction(async (conn) => {
+        saved = await notifyPrefs.save(conn, before.device_no, body || {}, actor);
+        await audit.writeAudit(conn, {
+            deviceNo: before.device_no,
+            action: 'update_notify_prefs',
+            actor: user,
+            before: prev,
+            after: saved,
+            ctx
+        });
+    });
+    return { device_no: before.device_no, notify_prefs: saved };
 }
 
 async function setStatus(user, deviceNo, status, reason, ctx) {
@@ -786,6 +811,7 @@ module.exports = {
     getDevice,
     createDevice,
     updateDevice,
+    setNotifyPrefs,
     setStatus,
     deleteDevice,
     bindDevice,

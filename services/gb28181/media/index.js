@@ -460,6 +460,14 @@ async function createSession(payload) {
         socket.once('error', reject);
         socket.bind(port, bind, resolve);
     });
+    // 级联起流时 ZLM 会瞬间突发整段 GOP，默认 UDP 接收缓冲（Windows 约 64KB）会丢包导致 PS 无法解析
+    let rcvbuf = 0;
+    try {
+        socket.setRecvBufferSize(8 * 1024 * 1024);
+        rcvbuf = socket.getRecvBufferSize();
+    } catch (err) {
+        log.warn('设置 UDP 接收缓冲失败', sessionId, err.message);
+    }
     if (mode === 'download') {
         fs.mkdirSync(downloadDir(), { recursive: true });
         const stream = fs.createWriteStream(downloadFile(sessionId));
@@ -467,7 +475,7 @@ async function createSession(payload) {
         stream.on('error', (err) => { s.download.error = err.message; });
     }
     sessions.set(sessionId, s);
-    log.info('媒体会话已分配', sessionId, mode, bind + ':' + port);
+    log.info('媒体会话已分配', sessionId, mode, bind + ':' + port, 'rcvbuf=' + rcvbuf);
     return s;
 }
 
@@ -545,7 +553,8 @@ async function handle(req, res, body) {
         const data = summary(s);
         if (s.socket) closeSocket(s, 'closed');
         sessions.delete(s.session_id);
-        log.info('媒体会话已释放', s.session_id, 'packets=' + data.packets);
+        log.info('媒体会话已释放', s.session_id, 'packets=' + data.packets + ' lost=' + data.lost
+            + ' frames=' + data.frames + ' keyframes=' + data.keyframes + ' init=' + data.init_ready);
         return json(res, 200, { success: true, data });
     }
     return json(res, 404, { success: false, message: 'not found' });

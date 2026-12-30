@@ -1150,6 +1150,17 @@
         }
         html += '</div>';
 
+        var dnPrefs = d.notify_prefs || { alarm_enabled: true, offline_enabled: true };
+        if (canManage) {
+            html += '<div class="dev-section"><h4>通知设置</h4>' +
+                '<p class="dev-empty-inline">关闭后仍会记录设备告警，只是不再发送通知。</p>' +
+                '<label class="dev-check dev-check-field"><input type="checkbox" id="dn-alarm"' +
+                (dnPrefs.alarm_enabled !== false ? ' checked' : '') + '> 设备告警（低电量、故障、视频报警、告警恢复）</label>' +
+                '<label class="dev-check dev-check-field"><input type="checkbox" id="dn-offline"' +
+                (dnPrefs.offline_enabled !== false ? ' checked' : '') + '> 设备离线（含离线恢复）</label>' +
+                '<div class="dev-inline"><button type="button" class="work-button small" data-act="notify-prefs" data-no="' +
+                esc(d.device_no) + '">保存通知设置</button></div></div>';
+        }
         html += renderPositionSection(d);
         html += renderTrackSection(d);
         html += renderAlarmSection(d);
@@ -2747,7 +2758,21 @@
         else if (act === 'serial-remove') serialRemove(no);
         else if (act === 'serial-send') serialSend(no);
         else if (act === 'mqtt-downlink') mqttDownlink(no);
+        else if (act === 'notify-prefs') saveNotifyPrefs(no);
     });
+
+    async function saveNotifyPrefs(deviceNo) {
+        var alarmOn = $('dn-alarm') ? $('dn-alarm').checked : true;
+        var offlineOn = $('dn-offline') ? $('dn-offline').checked : true;
+        try {
+            await api('/device/api/devices/' + encodeURIComponent(deviceNo) + '/notify-prefs', {
+                method: 'PUT',
+                body: { alarm_enabled: alarmOn, offline_enabled: offlineOn }
+            });
+            toast('通知设置已保存');
+            await openDetail(deviceNo);
+        } catch (err) { toast(err.message, true); }
+    }
 
     async function bindDeviceParser(deviceNo) {
         var sel = $('dev-parser-select');

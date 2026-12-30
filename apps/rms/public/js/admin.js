@@ -1,4 +1,4 @@
-﻿let currentUser = null;
+﻿﻿let currentUser = null;
 let currentPermissions = [];
 function hasPerm(perm) { return currentPermissions.indexOf(perm) !== -1; }
 let socket = null;
@@ -3467,9 +3467,6 @@ function confirmCommanders() {
         }
         setCommandersMsg('');
         closeCommandersModal();
-        if (resp.no_phone && resp.no_phone.length) {
-            dcAlert(resp.message || '部分指挥官未绑定手机号，收不到企业微信通知');
-        }
     });
 }
 

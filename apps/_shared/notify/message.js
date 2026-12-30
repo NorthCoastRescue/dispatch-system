@@ -66,6 +66,7 @@ const DISPLAY_CATEGORY = {
     device_alarm: '设备告警',
     device_recovered: '告警恢复',
     wbgt_risk: 'WBGT 风险',
+    inventory_expiry: '库存到期',
     system: '系统通知'
 };
 
@@ -81,6 +82,7 @@ const KIND_CATEGORY = {
     unicast: 'message', broadcast: 'message',
     device_alarm: 'device', device_recovered: 'device',
     wbgt_risk: 'wbgt',
+    inventory_expiry: 'inventory',
     system: 'system'
 };
 

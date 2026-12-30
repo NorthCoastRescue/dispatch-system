@@ -14,25 +14,4 @@ function hasDispatchView(row, checkPermission) {
     return !!checkPermission({ id, role: row.role }, 'dispatch.view');
 }
 
-/**
- * 指挥官是否可作为普通调度通知接收人。
- * 必须同时满足：事件组织范围内、账号未停用、成员在职、具备 dispatch.view。
- * @param {object} row 查询结果（id/role/disabled/member_id/member_status/branch_id/site_id/agency_id）
- * @param {{branchId:number,siteId?:number,agencyId?:number}} scope
- * @param {(user:object, code:string)=>boolean} checkPermission
- */
-function commanderAllowed(row, scope, checkPermission) {
-    const s = scope || {};
-    const branchId = Number(s.branchId) || 0;
-    const siteId = Number(s.siteId) || 0;
-    const agencyId = Number(s.agencyId) || 0;
-    if (!row || !branchId) return false;
-    if (Number(row.disabled) !== 0) return false;
-    if (!row.member_id || String(row.member_status || '') !== 'active') return false;
-    if (Number(row.branch_id) !== branchId) return false;
-    if (agencyId && Number(row.agency_id) !== agencyId) return false;
-    if (!agencyId && siteId && Number(row.site_id) !== siteId) return false;
-    return hasDispatchView(row, checkPermission);
-}
-
-module.exports = { hasDispatchView, commanderAllowed };
+module.exports = { hasDispatchView };

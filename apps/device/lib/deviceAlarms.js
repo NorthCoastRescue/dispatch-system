@@ -14,6 +14,7 @@
 const audit = require('./audit');
 const scope = require('./scope');
 const permissions = require('../../_shared/permissions');
+const notifyPrefs = require('./deviceNotifyPrefs');
 
 const ALARM_TYPES = {
     low_battery: { label: '低电量', level: 'warning' },
@@ -355,6 +356,8 @@ function getNotifier(db) {
 
 async function notifyAlarm(db, alarm, device, action, extra) {
     try {
+        const prefs = await notifyPrefs.get(db, device.device_no).catch(() => notifyPrefs.DEFAULTS);
+        if (!notifyPrefs.allowed(prefs, alarm.alarm_type)) return;
         const notifier = getNotifier(db);
         const eventKey = action === 'recovered'
             ? 'device.alarm.recovered'

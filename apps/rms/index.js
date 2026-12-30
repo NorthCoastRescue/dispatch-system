@@ -28,8 +28,6 @@ const {
     formatAssignMessage,
     formatUnassignMessage,
     formatEmergencyMessage,
-    formatNewEventMessage,
-    formatCompleteEventMessage,
     formatDispatchCallMessage
 } = require('./lib/wecom');
 const {
@@ -300,66 +298,6 @@ async function setCommanderIds(db, ids, meta = {}) {
         }
     }
     return ids;
-}
-
-/**
- * 新事件 / 事件完成：只通知"本次指挥官"。
- * 指挥官必须同时满足：事件组织范围内、账号有效、成员在职、具备 dispatch.view。
- * 不设"指挥官为空 → 通知全体"的兜底；不可达时跳过并留审计。
- */
-function notifyCommanderOrAll(db, content, opts) {
-    const o = opts || {};
-    return (async () => {
-        try {
-            const branchId = Number(o.branchId) || 0;
-            const siteId = Number(o.siteId) || 0;
-            const agencyId = Number(o.agencyId) || 0;
-            if (!branchId) {
-                const reason = '事件缺少可确定的分局，未执行企业微信通知';
-                logNotifySkip(db, o, 'no_org_scope', reason);
-                return { skipped: true, reason };
-            }
-            let ids = await getCommanderIds();
-            if (!ids.length) {
-                const reason = '未设置本次指挥官，且按既定规则不回落通知全体';
-                logNotifySkip(db, o, 'no_commander', reason);
-                return { skipped: true, reason };
-            }
-            const placeholders = ids.map(() => '?').join(',');
-            const [rows] = await db.query(
-                `SELECT u.id, u.role, COALESCE(u.disabled, 0) AS disabled,
-                        v.id AS member_id, v.status AS member_status,
-                        COALESCE(v.branch_id,s.branch_id) AS branch_id,
-                        COALESCE(v.site_id,a.site_id) AS site_id,
-                        COALESCE(v.agency_id,0) AS agency_id
-                   FROM users u
-                   LEFT JOIN members v ON v.id=u.member_id
-                   LEFT JOIN agencies a ON a.id=v.agency_id
-                   LEFT JOIN sites s ON s.id=COALESCE(v.site_id,a.site_id)
-                  WHERE u.id IN (${placeholders})`, ids
-            );
-            const allowed = new Set(rows.filter((row) => notifyFilter.commanderAllowed(
-                row, { branchId, siteId, agencyId }, permissions.hasPermission
-            )).map((row) => Number(row.id)));
-            ids = ids.filter((id) => allowed.has(Number(id)));
-            if (!ids.length) {
-                const reason = '本次指挥官不在事件组织范围内、已停用/离职或无 dispatch.view，已跳过';
-                logNotifySkip(db, o, 'no_commander_in_scope', reason);
-                return { skipped: true, reason };
-            }
-            const profiles = await lookupPhonesByUserIds(db, ids);
-            const mobiles = [...new Set(profiles.map((p) => String((p && p.phone) || '').trim()).filter(Boolean))];
-            if (!mobiles.length) {
-                const reason = '本次指挥官均未绑定手机号，已跳过（不再回落通知全体）';
-                logNotifySkip(db, o, 'no_reachable_commander', reason);
-                return { skipped: true, reason };
-            }
-            return await notifySafe(content, __dirname, { mentionMobiles: mobiles });
-        } catch (err) {
-            console.error('[企业微信] 指挥官通知失败:', err && err.message ? err.message : err);
-            return { ok: false, error: '企业微信通知发送失败' };
-        }
-    })();
 }
 
 async function usernameById(db, userId) {
@@ -1164,25 +1102,6 @@ function createApp(options = {}) {
             console.log('[公开上报] 已创建事件', eventNo, '来源=' + (qr ? 'qr' : 'public'),
                 qr ? '二维码#' + qr.id : '', '位置=' + (qr ? qr.location_label : title));
 
-            // unified 引擎由统一通知核心按规则选渠道；legacy 引擎才发旧企业微信文案，避免双发
-            if (!(await unifiedNotifyEnabled())) {
-                notifyCommanderOrAll(
-                    db,
-                    formatNewEventMessage(title, contact, details, reportType),
-                    { branchId: defBranch ? defBranch.id : 0, eventId, eventTitle: title }
-                ).then((result) => {
-                    if (!result) return;
-                    if (result.ok === false) {
-                        console.error('[企业微信] 新事件通知发送失败:', result.error || result);
-                    } else if (result.skipped) {
-                        console.warn('[企业微信] 新事件通知未发送:', result.reason || '无可用接收人');
-                    } else {
-                        console.log('[企业微信] 新事件通知已发送', eventNo);
-                    }
-                }).catch((err) => {
-                    console.error('[企业微信] 新事件通知异常:', err && err.message ? err.message : err);
-                });
-            }
             await writeEventLog(db, {
                 action: 'public_report',
                 ...deviceFromReq(req),
@@ -4378,13 +4297,6 @@ function createApp(options = {}) {
                     const parsed = (contact || details)
                         ? { contact: contact || '未填写', details: details || '无', report_type: reportType }
                         : parseEventLocationDetails(description);
-                    if (!(await unifiedNotifyEnabled())) {
-                        notifyCommanderOrAll(
-                            db,
-                            formatNewEventMessage(title, parsed.contact, parsed.details, reportType || parsed.report_type || ''),
-                            { branchId: eventBranchId, siteId: eventSiteId, agencyId: eventAgencyId, eventId, eventTitle: title }
-                        );
-                    }
                     await writeEventLog(db, {
                         ...actorFromSocket(socket),
                         action: 'add_event',
@@ -4406,10 +4318,8 @@ function createApp(options = {}) {
                         }
                     });
                     await broadcastActivityUpdate();
-                    notifyUsers(await dispatchAudience({
-                        eventId,
-                        excludeUserId: actorFromSocket(socket).actorUserId
-                    }), {
+                    // 创建者也进入接收人：自己创建的新事件同样写站内通知并按规则发企业微信
+                    notifyUsers(await dispatchAudience({ eventId }), {
                         kind: 'event',
                         level: priority === 1 ? 'error' : 'info',
                         fields: {
@@ -4549,19 +4459,6 @@ function createApp(options = {}) {
                     await broadcastDataUpdate();
                     const title = events[0].title || '未填写地点';
                     const { contact, details } = parseEventLocationDetails(events[0].description);
-                    if (!(await unifiedNotifyEnabled())) {
-                        notifyCommanderOrAll(
-                            db,
-                            formatCompleteEventMessage(title, contact, details),
-                            {
-                                branchId: events[0].branch_id,
-                                siteId: events[0].site_id,
-                                agencyId: events[0].agency_id,
-                                eventId,
-                                eventTitle: title
-                            }
-                        );
-                    }
                     await writeEventLog(db, {
                         ...actorFromSocket(socket),
                         action: 'complete_event',
@@ -5483,20 +5380,11 @@ function createApp(options = {}) {
                     }
                     await setCommanderIds(db, valid, actorFromSocket(socket));
                     await broadcastDataUpdate();
-                    let noPhone = [];
-                    if (valid.length) {
-                        const profiles = await lookupPhonesByUserIds(db, valid);
-                        noPhone = profiles.filter((p) => !p.phone).map((p) => p.displayName);
-                    }
                     if (typeof ack === 'function') {
                         ack({
                             success: true,
                             commanders: valid,
-                            no_phone: noPhone,
-                            message: valid.length
-                                ? `本次指挥官 ${valid.length} 人`
-                                    + (noPhone.length ? `；${noPhone.join('、')} 未绑定手机号，收不到企业微信通知` : '')
-                                : '已清空指挥官：新事件与事件完成将通知全体非离线成员'
+                            message: valid.length ? `本次指挥官标记 ${valid.length} 人` : '已清空指挥官标记'
                         });
                     }
                 } catch (err) {
@@ -5554,16 +5442,6 @@ function createApp(options = {}) {
             created_at: new Date().toISOString()
         }, { eventId: out.event_id }).catch(() => {});
 
-        if (!(await unifiedNotifyEnabled())) {
-            notifyCommanderOrAll(
-                db,
-                formatNewEventMessage(out.title, out.contact, out.details, ''),
-                {
-                    branchId: out.branch_id, siteId: out.site_id, agencyId: out.agency_id,
-                    eventId: out.event_id, eventTitle: out.title
-                }
-            );
-        }
         notifyUsers(await dispatchAudience({ eventId: out.event_id }), {
             kind: 'event',
             level: out.priority === 1 ? 'error' : 'info',

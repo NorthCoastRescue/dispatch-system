@@ -297,12 +297,49 @@ async function holderTree(db) {
     return tree;
 }
 
+/** 归属节点 -> 分局/站点/单位（用于通知接收人组织范围判断） */
+async function orgOfHolder(db, type, id) {
+    const hid = Number(id) || 0;
+    if (!hid) return { branchId: 0, siteId: 0, agencyId: 0 };
+    if (type === 'branch') return { branchId: hid, siteId: 0, agencyId: 0 };
+    if (type === 'site') {
+        const [rows] = await db.query('SELECT branch_id FROM sites WHERE id=?', [hid]);
+        return { branchId: rows.length ? Number(rows[0].branch_id) || 0 : 0, siteId: hid, agencyId: 0 };
+    }
+    if (type === 'agency') {
+        const [rows] = await db.query(
+            'SELECT a.site_id, s.branch_id FROM agencies a JOIN sites s ON s.id = a.site_id WHERE a.id=?', [hid]);
+        return rows.length
+            ? { branchId: Number(rows[0].branch_id) || 0, siteId: Number(rows[0].site_id) || 0, agencyId: hid }
+            : { branchId: 0, siteId: 0, agencyId: hid };
+    }
+    if (type === 'member') {
+        const [rows] = await db.query(
+            `SELECT COALESCE(v.agency_id, 0) AS agency_id,
+                    COALESCE(a.site_id, v.site_id, 0) AS site_id,
+                    COALESCE(s.branch_id, v.branch_id, 0) AS branch_id
+               FROM members v
+               LEFT JOIN agencies a ON a.id = v.agency_id
+               LEFT JOIN sites s ON s.id = COALESCE(a.site_id, v.site_id)
+              WHERE v.id=?`, [hid]);
+        if (!rows.length) return { branchId: 0, siteId: 0, agencyId: 0 };
+        return {
+            branchId: Number(rows[0].branch_id) || 0,
+            siteId: Number(rows[0].site_id) || 0,
+            agencyId: Number(rows[0].agency_id) || 0
+        };
+    }
+    if (type === 'kit') {
+        const [rows] = await db.query('SELECT holder_type, holder_id FROM inv_kits WHERE id=?', [hid]);
+        if (!rows.length) return { branchId: 0, siteId: 0, agencyId: 0 };
+        return orgOfHolder(db, rows[0].holder_type, rows[0].holder_id);
+    }
+    return { branchId: 0, siteId: 0, agencyId: 0 };
+}
+
 /* ---------------- 有效期 ---------------- */
 
-let cachedSettings = null;
-
 async function expirySettings() {
-    if (cachedSettings) return cachedSettings;
     let raw = {};
     try {
         const all = await systemSettings.loadSettings();
@@ -311,12 +348,14 @@ async function expirySettings() {
     const warn = Number(raw.expiry_warn_days);
     const critical = Number(raw.expiry_critical_days);
     const expired = Number(raw.expiry_expired_days);
-    cachedSettings = {
+    const repeat = Number(raw.expiry_repeat_hours);
+    return {
         warn: Number.isFinite(warn) ? warn : 30,
         critical: Number.isFinite(critical) ? critical : 7,
-        expiredDays: Number.isFinite(expired) ? expired : 30
+        expiredDays: Number.isFinite(expired) ? expired : 30,
+        notify: String(raw.expiry_notify == null ? '1' : raw.expiry_notify).trim() !== '0',
+        repeatHours: Number.isFinite(repeat) ? repeat : 24
     };
-    return cachedSettings;
 }
 
 function expiryStatus(expiryDate, settings) {
@@ -766,6 +805,7 @@ module.exports = {
     ASSET_STATUS,
     resolveHolder,
     listHolders,
+    orgOfHolder,
     holderTree,
     holderDetail,
     listStock,

@@ -12,7 +12,6 @@ const path = require('path');
 
 const authGuard = require('../../../apps/_shared/authGuard');
 const settings = require('../../../apps/_shared/systemSettings');
-const notifyFilter = require('../../../apps/rms/lib/notifyFilter');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 
@@ -82,23 +81,6 @@ test('运行配置不下发企业微信凭据，但保留其他 rms 配置', () 
     }
 });
 
-test('指挥官接收人过滤：停用/离职/越范围/无权限一律排除', () => {
-    const allowAll = () => true;
-    const denyAll = () => false;
-    const base = {
-        id: 9, role: 'member', disabled: 0, member_id: 3, member_status: 'active',
-        branch_id: 2, site_id: 5, agency_id: 7
-    };
-    assert.strictEqual(notifyFilter.commanderAllowed(base, { branchId: 2, siteId: 5, agencyId: 7 }, allowAll), true);
-    assert.strictEqual(notifyFilter.commanderAllowed({ ...base, disabled: 1 }, { branchId: 2 }, allowAll), false);
-    assert.strictEqual(notifyFilter.commanderAllowed({ ...base, member_status: 'inactive' }, { branchId: 2 }, allowAll), false);
-    assert.strictEqual(notifyFilter.commanderAllowed({ ...base, member_id: null }, { branchId: 2 }, allowAll), false);
-    assert.strictEqual(notifyFilter.commanderAllowed({ ...base, branch_id: 3 }, { branchId: 2 }, allowAll), false);
-    assert.strictEqual(notifyFilter.commanderAllowed({ ...base, agency_id: 8 }, { branchId: 2, agencyId: 7 }, allowAll), false);
-    assert.strictEqual(notifyFilter.commanderAllowed(base, { branchId: 2 }, denyAll), false);
-    assert.strictEqual(notifyFilter.commanderAllowed(base, { branchId: 0 }, allowAll), false);
-});
-
 test('schema.sql 已包含 user_notifications 且 kind 枚举含 emergency', () => {
     const sql = fs.readFileSync(path.join(ROOT, 'apps', '_shared', 'sql', 'schema.sql'), 'utf8');
     assert.ok(/CREATE TABLE IF NOT EXISTS `user_notifications`/.test(sql));
@@ -118,10 +100,10 @@ test('结构合同包含 user_notifications 校验项，迁移脚本存在且幂
     assert.ok(!/DROP\s+(TABLE|COLUMN)/i.test(migration));
 });
 
-test('代码中已移除“指挥官不可达就通知全体”的兜底', () => {
+test('指挥官仅保留标记，不再参与通知投递', () => {
     const src = fs.readFileSync(path.join(ROOT, 'apps', 'rms', 'index.js'), 'utf8');
-    assert.ok(!src.includes('改为通知全体非离线成员'));
-    assert.ok(!src.includes('return await notifyAllMembers(db, content, opts)'));
-    assert.ok(src.includes('no_reachable_commander'));
-    assert.ok(src.includes('notify_skip'));
+    const filter = fs.readFileSync(path.join(ROOT, 'apps', 'rms', 'lib', 'notifyFilter.js'), 'utf8');
+    assert.ok(src.includes("COMMANDER_SETTING_KEY = 'commander_user_ids'"));
+    assert.ok(!src.includes('notifyCommanderOrAll'));
+    assert.ok(!filter.includes('commanderAllowed'));
 });
